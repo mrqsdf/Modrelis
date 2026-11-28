@@ -1,0 +1,88 @@
+@baseUrl = http://localhost:8080
+
+### 1. Create a project
+POST {{baseUrl}}/api/projects
+Content-Type: application/json
+
+{
+  "name": "HTTP test - Project"
+}
+
+> {%
+    client.test("The project is created", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+        client.assert(response.body.code === "PROJECT_CREATED", "Unexpected API code");
+        client.assert(response.body.data.name === "HTTP test - Project", "Unexpected project name");
+        client.assert(response.body.data.uuid, "The project UUID is missing");
+        client.assert(response.body.data.createdAt, "The creation date is missing");
+    });
+
+    client.global.set("projectTestUuid", response.body.data.uuid);
+%}
+
+### 2. Read the created project
+GET {{baseUrl}}/api/projects/{{projectTestUuid}}
+
+> {%
+    client.test("The created project can be read", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.uuid === client.global.get("projectTestUuid"), "Unexpected UUID");
+        client.assert(response.body.name === "HTTP test - Project", "Unexpected project name");
+    });
+%}
+
+### 3. The project appears in the project list
+GET {{baseUrl}}/api/projects
+
+> {%
+    client.test("The project appears in the list", function () {
+        const expectedUuid = client.global.get("projectTestUuid");
+
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(Array.isArray(response.body), "Expected an array");
+        client.assert(
+            response.body.some(project => project.uuid === expectedUuid),
+            "The created project is missing from the list"
+        );
+    });
+%}
+
+### 4. Reject an invalid project
+POST {{baseUrl}}/api/projects
+Content-Type: application/json
+
+{
+  "name": "   "
+}
+
+> {%
+    client.test("A blank project name is rejected", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.code === "INVALID_REQUEST_DATA", "Unexpected API code");
+        client.assert(Array.isArray(response.body.data), "Expected validation details");
+        client.assert(
+            response.body.data.some(error => error.field === "name"),
+            "Missing name validation error"
+        );
+    });
+%}
+
+### 5. Delete the project
+DELETE {{baseUrl}}/api/projects/{{projectTestUuid}}
+
+> {%
+    client.test("The project is deleted", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.code === "PROJECT_REMOVED", "Unexpected API code");
+    });
+%}
+
+### 6. The deleted project is no longer available
+GET {{baseUrl}}/api/projects/{{projectTestUuid}}
+
+> {%
+    client.test("The deleted project returns 404", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.code === "PROJECT_NOT_FOUND", "Unexpected API code");
+    });
+%}

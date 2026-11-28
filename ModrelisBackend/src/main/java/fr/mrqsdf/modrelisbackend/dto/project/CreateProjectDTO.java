@@ -1,0 +1,14 @@
+package fr.mrqsdf.modrelisbackend.dto.project;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record CreateProjectDTO(@NotBlank(message = "Le nom du projet est obligatoire")
+                               @Size(
+                                       max = 255,
+                                       message = "Le nom du projet ne doit pas dépasser 255 caractères"
+                               )
+                               String name) {
+
+
+}

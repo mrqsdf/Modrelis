@@ -1,0 +1,181 @@
+@baseUrl = http://localhost:8080
+
+### 1. Create the project used by this scenario
+POST {{baseUrl}}/api/projects
+Content-Type: application/json
+
+{
+  "name": "HTTP test - Card"
+}
+
+> {%
+    client.test("The test project is created", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+        client.assert(response.body.code === "PROJECT_CREATED", "Unexpected API code");
+        client.assert(response.body.data.uuid, "The project UUID is missing");
+    });
+
+    client.global.set("cardTestProjectUuid", response.body.data.uuid);
+%}
+
+### 2. Create the card type used by the card
+POST {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/card-type
+Content-Type: application/json
+
+{
+  "title": "HTTP test card type"
+}
+
+> {%
+    client.test("The card type is created", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+        client.assert(response.body.code === "CARD_TYPE_CREATED", "Unexpected API code");
+        client.assert(response.body.data.uuid, "The card type UUID is missing");
+    });
+
+    client.global.set("cardTestCardTypeUuid", response.body.data.uuid);
+%}
+
+### 3. The project initially has no cards
+GET {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards
+
+> {%
+    client.test("The card list is initially empty", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(Array.isArray(response.body), "Expected an array");
+        client.assert(response.body.length === 0, "Expected an empty array");
+    });
+%}
+
+### 4. Create a card
+POST {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards
+Content-Type: application/json
+
+{
+  "title": "HTTP test card",
+  "cardTypeUUID": "{{cardTestCardTypeUuid}}"
+}
+
+> {%
+    client.test("The card is created", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+        client.assert(response.body.code === "CARD_CREATED", "Unexpected API code");
+        client.assert(response.body.data.title === "HTTP test card", "Unexpected title");
+        client.assert(
+            response.body.data.cardTypeUUID === client.global.get("cardTestCardTypeUuid"),
+            "Unexpected card type UUID"
+        );
+        client.assert(response.body.data.uuid, "The card UUID is missing");
+    });
+
+    client.global.set("cardTestUuid", response.body.data.uuid);
+%}
+
+### 5. Read the created card
+GET {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards/{{cardTestUuid}}
+
+> {%
+    client.test("The created card can be read", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.uuid === client.global.get("cardTestUuid"), "Unexpected UUID");
+        client.assert(response.body.title === "HTTP test card", "Unexpected title");
+        client.assert(
+            response.body.cardTypeUUID === client.global.get("cardTestCardTypeUuid"),
+            "Unexpected card type UUID"
+        );
+    });
+%}
+
+### 6. The card appears in the project list
+GET {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards
+
+> {%
+    client.test("The card appears in the project list", function () {
+        const expectedUuid = client.global.get("cardTestUuid");
+        const found = response.body.some(card => card.uuid === expectedUuid);
+
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(found, "The created card is missing from the list");
+    });
+%}
+
+### 7. Filter cards by card type
+GET {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards?cardTypeUuid={{cardTestCardTypeUuid}}
+
+> {%
+    client.test("Cards can be filtered by card type", function () {
+        const expectedCardUuid = client.global.get("cardTestUuid");
+        const expectedTypeUuid = client.global.get("cardTestCardTypeUuid");
+
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.length > 0, "Expected at least one card");
+        client.assert(
+            response.body.every(card => card.cardTypeUUID === expectedTypeUuid),
+            "A card has an unexpected type"
+        );
+        client.assert(
+            response.body.some(card => card.uuid === expectedCardUuid),
+            "The created card is missing from the filtered list"
+        );
+    });
+%}
+
+### 8. Reject invalid card data
+POST {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards
+Content-Type: application/json
+
+{
+  "title": "   ",
+  "cardTypeUUID": null
+}
+
+> {%
+    client.test("Invalid card data is rejected", function () {
+        const fields = response.body.data.map(error => error.field);
+
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.code === "INVALID_REQUEST_DATA", "Unexpected API code");
+        client.assert(fields.includes("title"), "Missing title validation error");
+        client.assert(fields.includes("cardTypeUUID"), "Missing cardTypeUUID validation error");
+    });
+%}
+
+### 9. Delete the card
+DELETE {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards/{{cardTestUuid}}
+
+> {%
+    client.test("The card is deleted", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.code === "CARD_REMOVED", "Unexpected API code");
+    });
+%}
+
+### 10. The deleted card is no longer available
+GET {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards/{{cardTestUuid}}
+
+> {%
+    client.test("The deleted card returns 404", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.code === "CARD_NOT_FOUND", "Unexpected API code");
+    });
+%}
+
+### 11. Delete the test card type
+DELETE {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/card-type/{{cardTestCardTypeUuid}}
+
+> {%
+    client.test("The test card type is deleted", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.code === "CARD_TYPE_REMOVED", "Unexpected API code");
+    });
+%}
+
+### 12. Delete the test project
+DELETE {{baseUrl}}/api/projects/{{cardTestProjectUuid}}
+
+> {%
+    client.test("The test project is deleted", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.code === "PROJECT_REMOVED", "Unexpected API code");
+    });
+%}

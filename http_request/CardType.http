@@ -1,0 +1,135 @@
+@baseUrl = http://localhost:8080
+
+### 1. Create the project used by this scenario
+POST {{baseUrl}}/api/projects
+Content-Type: application/json
+
+{
+  "name": "HTTP test - CardType"
+}
+
+> {%
+    client.test("The test project is created", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+        client.assert(response.body.code === "PROJECT_CREATED", "Unexpected API code");
+        client.assert(response.body.data.uuid, "The project UUID is missing");
+    });
+
+    client.global.set("cardTypeTestProjectUuid", response.body.data.uuid);
+%}
+
+### 2. The new project initially has no card types
+GET {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type
+
+> {%
+    client.test("The card type list is initially empty", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(Array.isArray(response.body), "Expected an array");
+        client.assert(response.body.length === 0, "Expected an empty array");
+    });
+%}
+
+### 3. Create a card type
+POST {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type
+Content-Type: application/json
+
+{
+  "title": "HTTP test type"
+}
+
+> {%
+    client.test("The card type is created", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+        client.assert(response.body.code === "CARD_TYPE_CREATED", "Unexpected API code");
+        client.assert(response.body.data.title === "HTTP test type", "Unexpected title");
+        client.assert(response.body.data.uuid, "The card type UUID is missing");
+    });
+
+    client.global.set("cardTypeTestUuid", response.body.data.uuid);
+%}
+
+### 4. Read the created card type
+GET {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type/{{cardTypeTestUuid}}
+
+> {%
+    client.test("The created card type can be read", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.uuid === client.global.get("cardTypeTestUuid"), "Unexpected UUID");
+        client.assert(response.body.title === "HTTP test type", "Unexpected title");
+    });
+%}
+
+### 5. The card type appears in the project list
+GET {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type
+
+> {%
+    client.test("The card type appears in the list", function () {
+        const expectedUuid = client.global.get("cardTypeTestUuid");
+        const found = response.body.some(cardType => cardType.uuid === expectedUuid);
+
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(found, "The created card type is missing from the list");
+    });
+%}
+
+### 6. Reject an invalid card type
+POST {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type
+Content-Type: application/json
+
+{
+  "title": "   "
+}
+
+> {%
+    client.test("A blank title is rejected", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.code === "INVALID_REQUEST_DATA", "Unexpected API code");
+        client.assert(Array.isArray(response.body.data), "Expected validation details");
+        client.assert(response.body.data.some(error => error.field === "title"), "Missing title validation error");
+    });
+%}
+
+### 7. Reject a duplicate title in the same project
+POST {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type
+Content-Type: application/json
+
+{
+  "title": "HTTP test type"
+}
+
+> {%
+    client.test("A duplicate title is rejected", function () {
+        client.assert(response.status === 409, "Expected HTTP 409");
+        client.assert(response.body.code === "DATA_CONFLICT", "Unexpected API code");
+    });
+%}
+
+### 8. Delete the card type
+DELETE {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type/{{cardTypeTestUuid}}
+
+> {%
+    client.test("The card type is deleted", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.code === "CARD_TYPE_REMOVED", "Unexpected API code");
+    });
+%}
+
+### 9. The deleted card type is no longer available
+GET {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type/{{cardTypeTestUuid}}
+
+> {%
+    client.test("The deleted card type returns 404", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.code === "CARD_TYPE_NOT_FOUND", "Unexpected API code");
+    });
+%}
+
+### 10. Delete the test project
+DELETE {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}
+
+> {%
+    client.test("The test project is deleted", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.code === "PROJECT_REMOVED", "Unexpected API code");
+    });
+%}
