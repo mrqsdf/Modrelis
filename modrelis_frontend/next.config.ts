@@ -1,17 +1,36 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
-const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
+export default function nextConfig(phase: string): NextConfig {
+  const isDevelopment = phase === PHASE_DEVELOPMENT_SERVER;
+
+  return {
+    cacheComponents: true,
+    partialPrefetching: true,
+
+    turbopack: {
+      rules: {
+        "*.css": {
+          loaders: ["@tailwindcss/turbopack"],
+          as: "*.css",
+        },
       },
     },
-  },
-};
 
-export default nextConfig;
+    ...(isDevelopment
+        ? {
+          async rewrites() {
+            return [
+              {
+                source: "/api/:path*",
+                destination: "http://localhost:8080/api/:path*",
+              },
+            ];
+          },
+        }
+        : {
+          output: "export",
+          trailingSlash: true,
+        }),
+  };
+}
