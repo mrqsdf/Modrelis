@@ -6,6 +6,7 @@ import fr.mrqsdf.modrelisbackend.dto.info.ApiResponse;
 import fr.mrqsdf.modrelisbackend.dto.info.Info;
 import fr.mrqsdf.modrelisbackend.dto.project.CreateProjectDTO;
 import fr.mrqsdf.modrelisbackend.dto.project.ProjectDTO;
+import fr.mrqsdf.modrelisbackend.dto.project.UpdateProjectDTO;
 import fr.mrqsdf.modrelisbackend.entity.Project;
 import fr.mrqsdf.modrelisbackend.service.ProjectService;
 import jakarta.validation.Valid;
@@ -38,6 +39,21 @@ public class ProjectController {
         return ResponseEntity.ok(projectService.getProject(uuid));
     }
 
+    @PostMapping("/{uuid}")
+    public ResponseEntity<ProjectDTO> updateProject(@PathVariable UUID uuid, @Valid @RequestBody UpdateProjectDTO request){
+        Project project = projectService.updateProject(uuid, request.description());
+
+        ProjectDTO data = new ProjectDTO(
+                project.getName(),
+                project.getUuid(),
+                project.getDescription(),
+                project.getCreatedAt(),
+                project.getUpdatedAt()
+        );
+
+        return ResponseEntity.ok(data);
+    }
+
     @PostMapping()
     public ResponseEntity<ApiResponse<ProjectDTO>> addProject(
             @Valid @RequestBody CreateProjectDTO request
@@ -47,6 +63,7 @@ public class ProjectController {
         ProjectDTO data = new ProjectDTO(
                 project.getName(),
                 project.getUuid(),
+                project.getDescription(),
                 project.getCreatedAt(),
                 project.getUpdatedAt()
         );

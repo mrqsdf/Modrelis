@@ -2,6 +2,7 @@ package fr.mrqsdf.modrelisbackend.controller;
 
 import fr.mrqsdf.modrelisbackend.dto.card.card.CardDTO;
 import fr.mrqsdf.modrelisbackend.dto.card.card.CreateCardDTO;
+import fr.mrqsdf.modrelisbackend.dto.card.card.UpdateCardDTO;
 import fr.mrqsdf.modrelisbackend.dto.info.ApiInfo;
 import fr.mrqsdf.modrelisbackend.dto.info.ApiResponse;
 import fr.mrqsdf.modrelisbackend.entity.Card;
@@ -65,12 +66,58 @@ public class CardController {
                 card.getTitle(),
                 card.getUuid(),
                 card.getCardType().getUuid(),
+                card.getDescription(),
+                card.getFieldValues(),
                 card.getCreatedAt(),
                 card.getUpdatedAt()
         );
 
         ApiInfo info = ApiInfo.CARD_CREATED;
 
+        return ResponseEntity
+                .status(info.httpStatus())
+                .body(ApiResponse.of(info, data));
+    }
+
+    @PostMapping("/{projectUuid}/cards/{cardUuid}/move")
+    public ResponseEntity<ApiResponse<CardDTO>> moveCard(
+            @PathVariable UUID projectUuid,
+            @PathVariable UUID cardUuid,
+            @RequestParam UUID newCardTypeUuid
+    ) {
+        Card card = cardService.moveCard(projectUuid, cardUuid, newCardTypeUuid);
+        CardDTO data = new CardDTO(
+                card.getTitle(),
+                card.getUuid(),
+                card.getCardType().getUuid(),
+                card.getDescription(),
+                card.getFieldValues(),
+                card.getCreatedAt(),
+                card.getUpdatedAt()
+        );
+        ApiInfo info = ApiInfo.CARD_MOVED;
+        return ResponseEntity
+                .status(info.httpStatus())
+                .body(ApiResponse.of(info, data));
+    }
+
+    @PostMapping("/{projectUuid}/cards/{cardUuid}/update")
+    public ResponseEntity<ApiResponse<CardDTO>> updateCard(
+            @PathVariable UUID projectUuid,
+            @PathVariable UUID cardUuid,
+            @Valid @RequestBody UpdateCardDTO updateCardDTO
+            ) {
+        Card card = cardService.updateCard(projectUuid, updateCardDTO, cardUuid);
+        CardDTO data = new CardDTO(
+                card.getTitle(),
+                card.getUuid(),
+                card.getCardType().getUuid(),
+                card.getDescription(),
+                card.getFieldValues(),
+                card.getCreatedAt(),
+                card.getUpdatedAt()
+        );
+        ApiInfo info = ApiInfo.CARD_UPDATED;
         return ResponseEntity
                 .status(info.httpStatus())
                 .body(ApiResponse.of(info, data));

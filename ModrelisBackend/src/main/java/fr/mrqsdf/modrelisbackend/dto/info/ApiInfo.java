@@ -54,7 +54,9 @@ public enum ApiInfo {
 
     PROJECT_LOAD_ERROR("PROJECT_LOAD_ERROR", "Une erreur est survenue lors du chargement du projet", HttpStatus.INTERNAL_SERVER_ERROR),
 
-    FILE_NOT_FOUND("FILE_NOT_FOUND", "Le fichier demandé n'existe pas", HttpStatus.NOT_FOUND);
+    FILE_NOT_FOUND("FILE_NOT_FOUND", "Le fichier demandé n'existe pas", HttpStatus.NOT_FOUND),
+
+    CARD_TYPE_UPDATED("CARD_TYPE_UPDATED", "Le type de carte a bien été mis à jour", HttpStatus.OK);
 
 
     private final String code;

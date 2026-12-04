@@ -104,6 +104,32 @@ Content-Type: application/json
     });
 %}
 
+### Update the card type JSON
+POST {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type/{{cardTypeTestUuid}}
+Content-Type: application/json
+
+{"title": "HTTP test type updated", "description": "Description du type"}
+
+> {%
+    client.test("Card type update returns the new content", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.code === "CARD_TYPE_UPDATED", "Unexpected API code");
+        client.assert(response.body.data.title === "HTTP test type updated", "Wrong title");
+        client.assert(response.body.data.description === "Description du type", "Wrong description");
+    });
+%}
+
+### Read the updated card type
+GET {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type/{{cardTypeTestUuid}}
+
+> {%
+    client.test("Card type description survives a separate request", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.title === "HTTP test type updated", "Wrong persisted title");
+        client.assert(response.body.description === "Description du type", "Wrong persisted description");
+    });
+%}
+
 ### 8. Delete the card type
 DELETE {{baseUrl}}/api/projects/{{cardTypeTestProjectUuid}}/card-type/{{cardTypeTestUuid}}
 

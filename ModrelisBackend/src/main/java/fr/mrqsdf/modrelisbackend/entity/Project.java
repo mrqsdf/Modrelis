@@ -46,6 +46,9 @@ public class Project {
             orphanRemoval = true)
     private List<Card> cards = new ArrayList<>();
 
+    @Transient
+    private String description;
+
     public Project(String name) {
         this.name = name;
     }
@@ -110,5 +113,16 @@ public class Project {
         return updatedAt;
     }
 
+    public void updateTimer() {
+        updatedAt = LocalDateTime.now();
+    }
 
+
+    public void setFileContent(String description) {
+        this.description = description;
+    }
+
+    public String getDescription() {
+        return description;
+    }
 }

@@ -64,6 +64,9 @@ export function useApiFeedback() {
     const show = useContext(FeedbackContext);
 
     return {
+        succeed(message: string) {
+            show?.({ tone: "success", message });
+        },
         async confirm<T>(operation: Promise<ApiResponse<T>>) {
             const response = await operation;
             show?.({ tone: "success", message: response.description, code: response.code });

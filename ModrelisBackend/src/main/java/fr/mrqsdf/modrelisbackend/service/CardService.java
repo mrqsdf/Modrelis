@@ -1,5 +1,6 @@
 package fr.mrqsdf.modrelisbackend.service;
 
+import fr.mrqsdf.modrelisbackend.dto.card.card.UpdateCardDTO;
 import fr.mrqsdf.modrelisbackend.dto.info.ApiInfo;
 import fr.mrqsdf.modrelisbackend.dto.card.card.CardDTO;
 import fr.mrqsdf.modrelisbackend.entity.Card;
@@ -9,9 +10,16 @@ import fr.mrqsdf.modrelisbackend.exception.ApiException;
 import fr.mrqsdf.modrelisbackend.repository.CardRepository;
 import fr.mrqsdf.modrelisbackend.repository.CardTypeRepository;
 import fr.mrqsdf.modrelisbackend.repository.ProjectRepository;
+import fr.mrqsdf.modrelisbackend.storage.file.FileManager;
+import fr.mrqsdf.modrelisbackend.storage.file.json.CardFieldJson;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import fr.mrqsdf.modrelisbackend.storage.file.json.CardJson;
 
+import java.time.Duration;
+import java.util.Optional;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,25 +29,26 @@ public class CardService {
     private final CardRepository cardRepository;
     private final CardTypeRepository cardTypeRepository;
     private final ProjectRepository projectRepository;
+    private final FileManager fileManager;
+
+    private final Cache<CardKey, Optional<CardJson>> cardContentCache = Caffeine.newBuilder()
+            .maximumSize(1_000)
+            .expireAfterWrite(Duration.ofMinutes(5))
+            .build();
 
 
-    public CardService(CardRepository cardRepository, CardTypeRepository cardTypeRepository, ProjectRepository projectRepository) {
+    public CardService(CardRepository cardRepository, CardTypeRepository cardTypeRepository, ProjectRepository projectRepository, FileManager fileManager) {
         this.cardRepository = cardRepository;
         this.cardTypeRepository = cardTypeRepository;
         this.projectRepository = projectRepository;
+        this.fileManager = fileManager;
     }
 
     @Transactional(readOnly = true)
     public List<CardDTO> getCards(UUID projectUuid) {
         return cardRepository.findAllByProject_Uuid(projectUuid)
                 .stream()
-                .map(card -> new CardDTO(
-                        card.getTitle(),
-                        card.getUuid(),
-                        card.getCardType().getUuid(),
-                        card.getCreatedAt(),
-                        card.getUpdatedAt()
-                ))
+                .map(card -> toCardDTO(projectUuid, card))
                 .toList();
     }
 
@@ -51,14 +60,16 @@ public class CardService {
                         cardTypeUuid
                 )
                 .stream()
-                .map(card -> new CardDTO(
-                        card.getTitle(),
-                        card.getUuid(),
-                        card.getCardType().getUuid(),
-                        card.getCreatedAt(),
-                        card.getUpdatedAt()
-                ))
+                .map(card -> toCardDTO(projectUuid, card))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CardDTO getCard(UUID projectUuid, UUID cardUuid) {
+        Card card = cardRepository.findByUuidAndProject_Uuid(cardUuid, projectUuid)
+                .orElseThrow(() -> new ApiException(ApiInfo.CARD_NOT_FOUND));
+
+        return toCardDTO(projectUuid, card);
     }
 
     @Transactional
@@ -86,7 +97,19 @@ public class CardService {
         Card card = new Card(title, cardType);
         project.addCard(card);
 
-        return cardRepository.save(card);
+        List<CardFieldJson> fields = cardType.getCardFields()
+                .stream()
+                .map(field -> new CardFieldJson(
+                        field.getField(),
+                        ""
+                ))
+                .toList();
+
+
+        Card savedCard = cardRepository.saveAndFlush(card);
+        fileManager.saveCard(savedCard, "", fields);
+        savedCard.setFileContent("", fields);
+        return savedCard;
     }
 
     @Transactional
@@ -106,22 +129,71 @@ public class CardService {
         cardRepository.delete(card);
     }
 
-    @Transactional(readOnly = true)
-    public CardDTO getCard(
-            UUID projectUuid,
-            UUID cardUuid
-    ) {
-        return cardRepository
+    @Transactional
+    public Card moveCard(UUID projectUuid, UUID cardUuid, UUID newCardTypeUuid) {
+        Card card = cardRepository
                 .findByUuidAndProject_Uuid(cardUuid, projectUuid)
-                .map(card -> new CardDTO(
-                        card.getTitle(),
-                        card.getUuid(),
-                        card.getCardType().getUuid(),
-                        card.getCreatedAt(),
-                        card.getUpdatedAt()
-                ))
                 .orElseThrow(() ->
                         new ApiException(ApiInfo.CARD_NOT_FOUND)
                 );
+
+        CardType newCardType = cardTypeRepository
+                .findById(newCardTypeUuid)
+                .orElseThrow(() ->
+                        new ApiException(ApiInfo.CARD_TYPE_NOT_FOUND)
+                );
+
+        if (!newCardType.getProject().getUuid().equals(projectUuid)) {
+            throw new ApiException(
+                    ApiInfo.CARD_TYPE_WRONG_PROJECT
+            );
+        }
+
+        loadFileContent(projectUuid, card);
+        card.setCardType(newCardType);
+        card.updateTimer();
+        return cardRepository.saveAndFlush(card);
     }
+
+    @Transactional
+    public Card updateCard(UUID projectUuid, UpdateCardDTO updateCardDTO, UUID cardUuid) {
+        Card card = cardRepository
+                .findByUuidAndProject_Uuid(cardUuid, projectUuid)
+                .orElseThrow(() ->
+                        new ApiException(ApiInfo.CARD_NOT_FOUND)
+                );
+
+        card.setTitle(updateCardDTO.title());
+
+        card.setFileContent(updateCardDTO.description(), updateCardDTO.fields());
+        card.updateTimer();
+        cardRepository.flush();
+        fileManager.saveCard(card, card.getDescription(), card.getFieldValues());
+        cardContentCache.invalidate(new CardKey(projectUuid, cardUuid));
+        return card;
+    }
+
+    private CardDTO toCardDTO(UUID projectUuid, Card card) {
+        loadFileContent(projectUuid, card);
+
+        return new CardDTO(
+                card.getTitle(),
+                card.getUuid(),
+                card.getCardType().getUuid(),
+                card.getDescription(),
+                card.getFieldValues(),
+                card.getCreatedAt(),
+                card.getUpdatedAt()
+        );
+    }
+
+
+    private void loadFileContent(UUID projectUuid, Card card) {
+        CardKey key = new CardKey(projectUuid, card.getUuid());
+        cardContentCache
+                .get(key, k -> fileManager.loadCardJson(k.projectUuid(), k.cardUuid()))
+                .ifPresent(data -> card.setFileContent(data.description(), data.fields()));
+    }
+
+    private record CardKey(UUID projectUuid, UUID cardUuid) {}
 }

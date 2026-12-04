@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import {useParams, useRouter} from "next/navigation";
-import {createContext, useContext, useEffect, useState, type FormEvent, type ReactNode} from "react";
+import {createContext, useContext, useEffect, useState, type ReactNode} from "react";
 import CardData from "./CardData";
+import ActionForm from "../ActionForm";
 import { useApiFeedback } from "../ApiFeedback";
 import {
     createCard, createCardField, createCardType, deleteCard, deleteCardField, getCard,
-    getCardFields, getCards, getCardType, getCardTypes, updateCardField,
+    getCardFields, getCards, getCardType, getCardTypes, updateCard, updateCardField, updateCardType,
     type CardDto, type CardTypeDto, type CardFieldDto, type CardFieldInput, type FieldType,
 } from "./card.api";
 
 const panel = "rounded-[10px] bg-(--tonal-a10)";
 const input = `${panel} w-full min-w-0 px-4 py-2 text-zinc-100`;
-const button = "rounded-md bg-(--primary-a10) px-4 py-2 text-white disabled:opacity-50";
 const fieldTypes: Record<FieldType, string> = {STRING: "Texte", NUMBER: "Nombre", CARD: "Carte"};
 
 function uuidFromSlug(slug: string) {
@@ -95,47 +95,6 @@ function TitleForm({label, maxLength, save}: {
                        maxLength={maxLength}/>
             </ActionForm>
         </details>
-    );
-}
-
-function ActionForm({label, action, children}: {
-    label: string;
-    action: (form: FormData) => Promise<void>;
-    children: ReactNode;
-}) {
-    const [pending, setPending] = useState(false);
-    const { fail } = useApiFeedback();
-
-    async function run(operation: () => Promise<void>) {
-        setPending(true);
-        try {
-            await operation();
-        } catch (error) {
-            fail(error);
-        } finally {
-            setPending(false);
-        }
-    }
-
-    function submit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const data = new FormData(form);
-        void run(async () => {
-            await action(data);
-            form.reset();
-        });
-    }
-
-    return (
-        <form onSubmit={submit}>
-            <fieldset disabled={pending} className="space-y-3">
-                {children}
-                <div className="flex flex-wrap gap-3">
-                    <button className={button} type="submit">{pending ? "En cours…" : label}</button>
-                </div>
-            </fieldset>
-        </form>
     );
 }
 
@@ -232,7 +191,11 @@ const TypesContext = createContext<{
     types?: CardTypeDto[];
     error?: string;
     add: (title: string) => Promise<void>;
-}>({ add: async () => { throw new Error("Liste des types indisponible."); } });
+    update: (type: CardTypeDto) => void;
+}>({
+    add: async () => { throw new Error("Liste des types indisponible."); },
+    update: () => {},
+});
 
 export function CardsWorkspace({children}: { children: ReactNode }) {
     const {projectSlug} = useParams<{ projectSlug: string }>();
@@ -246,16 +209,23 @@ function CardsWorkspaceContent({projectUuid, base, children}: ProjectScope & { c
     const {cardSlug} = useParams<{ cardSlug?: string }>();
     const [load] = useState(() => (signal: AbortSignal) => getCardTypes(projectUuid, signal));
     const {data, error} = useLoader(load);
-    const [added, setAdded] = useState<CardTypeDto[]>([]);
+    const [changes, setChanges] = useState<Record<string, CardTypeDto>>({});
     const { confirm } = useApiFeedback();
-    const types = data && [...data, ...added];
+    const types = data && Object.values({
+        ...Object.fromEntries(data.map(type => [type.uuid, type])),
+        ...changes,
+    });
     const navLink = "block rounded-xl bg-(--tonal-a10) px-3 py-2.5 text-center text-sm wrap-break-word hover:bg-(--tonal-a20) aria-[current=page]:bg-(--tonal-a20)";
 
     return (
-        <TypesContext.Provider value={{ types, error, add: async title => {
-            const type = await confirm(createCardType(projectUuid, title));
-            setAdded(items => [...items, type]);
-        } }}>
+        <TypesContext.Provider value={{
+            types, error,
+            add: async title => {
+                const type = await confirm(createCardType(projectUuid, title));
+                setChanges(items => ({ ...items, [type.uuid]: type }));
+            },
+            update: type => setChanges(items => ({ ...items, [type.uuid]: type })),
+        }}>
             <div className="min-h-dvh bg-(--tonal-a0) lg:m-3 lg:grid lg:min-h-[calc(100dvh-1.5rem)] lg:grid-cols-[clamp(9rem,18vw,13rem)_minmax(0,1fr)] lg:rounded-2xl lg:border lg:border-white/20">
                 <nav aria-label="Types de cartes" className="hidden space-y-2 border-r border-white/20 p-3 lg:block">
                     <Link href={base} className={navLink} aria-current={!cardSlug ? "page" : undefined}>Toutes les cartes</Link>
@@ -280,7 +250,7 @@ function CardsGrid({base, cards}: { base: string; cards: CardDto[] }) {
         <ul className="grid gap-5 lg:grid-cols-2 lg:gap-6">
             {cards.map(card => (
                 <li key={card.uuid} className="min-w-0">
-                    <CardData title={card.title} description="" uuid={card.uuid}
+                    <CardData title={card.title} description={card.description ?? ""} uuid={card.uuid}
                               href={itemHref(base, "card", card.title, card.uuid)}/>
                 </li>
             ))}
@@ -305,7 +275,7 @@ function TypesScreen({projectUuid, base}: ProjectScope) {
                     <ul className="space-y-5">
                         {types.map(type => (
                             <li key={type.uuid}>
-                                <CardData title={type.title} description="" uuid={type.uuid}
+                                <CardData title={type.title} description={type.description ?? ""} uuid={type.uuid}
                                           href={itemHref(base, "cardtype", type.title, type.uuid)}/>
                             </li>
                         ))}
@@ -345,13 +315,35 @@ function TypeDetails({projectUuid, base, uuid, type, fields, cards}: ItemScope &
 }) {
     const [currentFields, setFields] = useState(fields);
     const [currentCards, setCards] = useState(cards);
+    const [currentType, setType] = useState(type);
+    const { update } = useContext(TypesContext);
     const { confirm } = useApiFeedback();
     return (
-        <Screen back={base} title={type.title}
+        <Screen back={base} title={currentType.title}
                 action={<TitleForm label="Ajouter une carte" maxLength={255} save={async title => {
                     const card = await confirm(createCard(projectUuid, uuid, title));
                     setCards(items => [...items, card]);
                 }}/>}>
+            <ActionForm label="Save" resetOnSuccess={false} action={async form => {
+                const title = String(form.get("title")).trim();
+                if (!title) throw new Error("Saisis un titre.");
+                const updated = await confirm(updateCardType(projectUuid, uuid, {
+                    title,
+                    description: String(form.get("description")),
+                }));
+                setType(updated);
+                update(updated);
+            }}>
+                <label className="block space-y-2">
+                    <span>Titre du type de carte</span>
+                    <input className={input} name="title" defaultValue={currentType.title} required maxLength={150}/>
+                </label>
+                <label className="block space-y-2">
+                    <span>Description du type de carte</span>
+                    <textarea className={`${input} min-h-32 resize-y`} name="description"
+                              defaultValue={currentType.description ?? ""}/>
+                </label>
+            </ActionForm>
             <section aria-label="Configuration des champs" className="space-y-4">
                 <h2 className="text-lg">Champs</h2>
                 <div className="grid gap-4 xl:grid-cols-2">
@@ -395,10 +387,13 @@ function CardScreen({projectUuid, base, uuid}: ItemScope) {
     const {data, error} = useLoader(load);
     const router = useRouter();
     const [deleting, setDeleting] = useState(false);
+    const [savedCard, setSavedCard] = useState<CardDto>();
     const { confirm, fail } = useApiFeedback();
     if (error) return <ErrorMessage message={error}/>;
     if (!data) return <CardsSkeleton/>;
-    const {card, type, fields, choices, related} = data;
+    const {type, fields, choices, related} = data;
+    const card = savedCard ?? data.card;
+    const fieldValues = new Map((card.fieldValues ?? []).map(field => [field.key, field.value]));
     const back = itemHref(base, "cardtype", type.title, type.uuid);
 
     async function remove() {
@@ -419,31 +414,53 @@ function CardScreen({projectUuid, base, uuid}: ItemScope) {
                                 className="hidden rounded-xl bg-(--tonal-a10) px-4 py-2 text-sm text-red-300 hover:bg-(--tonal-a20) disabled:opacity-50 lg:inline-flex">
                     {deleting ? "Suppression…" : "Supprimer la carte"}
                 </button>}>
-            <p className="text-sm text-zinc-300">Brouillon temporaire · les valeurs saisies restent sur cet écran.</p>
-            <div className="grid gap-4 lg:grid-cols-2">
-            {fields.map(field => (
-                <label key={field.uuid} className="flex items-center gap-3">
-                    <span className="max-w-[40%] shrink-0 wrap-break-word">
-                        {field.field}{field.obligatory ? " *" : ""} :
-                    </span>
-                    {field.fieldType === "CARD" ? (
-                        <select className={input} defaultValue="" required={field.obligatory}>
-                            <option value="">Choisir une carte</option>
-                            {choices.map(choice => <option key={choice.uuid}
-                                                           value={choice.uuid}>{choice.title}</option>)}
-                        </select>
-                    ) : (
-                        <input className={input} required={field.obligatory}
-                               type={field.fieldType === "NUMBER" ? "number" : "text"}
-                               step={field.fieldType === "NUMBER" ? "any" : undefined}/>
-                    )}
+            <ActionForm label="Save" resetOnSuccess={false} action={async form => {
+                const title = String(form.get("title")).trim();
+                if (!title) throw new Error("Saisis un titre.");
+                const updatedValues = new Map(fieldValues);
+                for (const field of fields) {
+                    updatedValues.set(field.field, String(form.get(field.uuid)));
+                }
+                setSavedCard(await confirm(updateCard(projectUuid, uuid, {
+                    title,
+                    description: String(form.get("description")),
+                    fields: Array.from(updatedValues, ([key, value]) => ({key, value})),
+                })));
+            }}>
+                <label className="block space-y-2">
+                    <span>Titre de la carte</span>
+                    <input className={input} name="title" defaultValue={card.title} required maxLength={255}/>
                 </label>
-            ))}
-            </div>
-            <label className="block space-y-2">
-                <span>Description</span>
-                <textarea className={`${input} min-h-48 resize-y`}/>
-            </label>
+                <div className="grid gap-4 lg:grid-cols-2">
+                {fields.map(field => (
+                    <label key={field.uuid} className="flex items-center gap-3">
+                        <span className="max-w-[40%] shrink-0 wrap-break-word">
+                            {field.field}{field.obligatory ? " *" : ""} :
+                        </span>
+                        {field.fieldType === "CARD" ? (
+                            <select className={input} name={field.uuid} defaultValue={fieldValues.get(field.field) ?? ""}
+                                    required={field.obligatory}>
+                                <option value="">Choisir une carte</option>
+                                {fieldValues.get(field.field) && !choices.some(choice => choice.uuid === fieldValues.get(field.field)) && (
+                                    <option value={fieldValues.get(field.field)}>Carte indisponible</option>
+                                )}
+                                {choices.map(choice => <option key={choice.uuid}
+                                                               value={choice.uuid}>{choice.title}</option>)}
+                            </select>
+                        ) : (
+                            <input className={input} name={field.uuid} defaultValue={fieldValues.get(field.field) ?? ""}
+                                   required={field.obligatory}
+                                   type={field.fieldType === "NUMBER" ? "number" : "text"}
+                                   step={field.fieldType === "NUMBER" ? "any" : undefined}/>
+                        )}
+                    </label>
+                ))}
+                </div>
+                <label className="block space-y-2">
+                    <span>Description</span>
+                    <textarea className={`${input} min-h-48 resize-y`} name="description" defaultValue={card.description ?? ""}/>
+                </label>
+            </ActionForm>
             {related.length > 0 && (
                 <section className="hidden space-y-4 border-t border-white/20 pt-5 lg:block">
                     <h2 className="text-lg">Autres cartes de ce type</h2>

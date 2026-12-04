@@ -2,6 +2,7 @@ package fr.mrqsdf.modrelisbackend.controller;
 
 import fr.mrqsdf.modrelisbackend.dto.card.type.CardTypeDTO;
 import fr.mrqsdf.modrelisbackend.dto.card.type.CreateCardTypeDTO;
+import fr.mrqsdf.modrelisbackend.dto.card.type.UpdateCardTypeDTO;
 import fr.mrqsdf.modrelisbackend.dto.info.ApiInfo;
 import fr.mrqsdf.modrelisbackend.dto.info.ApiResponse;
 import fr.mrqsdf.modrelisbackend.dto.info.Info;
@@ -42,11 +43,31 @@ public class CardTypeController {
         CardTypeDTO data = new CardTypeDTO(
                 cardType.getTitle(),
                 cardType.getUuid(),
+                cardType.getDescription(),
                 cardType.getCreatedAt(),
                 cardType.getUpdatedAt()
         );
 
         ApiInfo info = ApiInfo.CARD_TYPE_CREATED;
+
+        return ResponseEntity
+                .status(info.httpStatus())
+                .body(ApiResponse.of(info, data));
+    }
+
+    @PostMapping("/{projectUuid}/card-type/{cardTypeUuid}")
+    public ResponseEntity<ApiResponse<CardTypeDTO>> updateCardType(@PathVariable UUID projectUuid, @PathVariable UUID cardTypeUuid, @Valid @RequestBody UpdateCardTypeDTO request){
+        CardType cardType = cardTypeService.updateCardType( request.title(), request.description(), projectUuid, cardTypeUuid);
+
+        CardTypeDTO data = new CardTypeDTO(
+                cardType.getTitle(),
+                cardType.getUuid(),
+                cardType.getDescription(),
+                cardType.getCreatedAt(),
+                cardType.getUpdatedAt()
+        );
+
+        ApiInfo info = ApiInfo.CARD_TYPE_UPDATED;
 
         return ResponseEntity
                 .status(info.httpStatus())
@@ -63,5 +84,7 @@ public class CardTypeController {
                 .status(info.httpStatus())
                 .body(ApiResponse.of(info));
     }
+
+
 
 }

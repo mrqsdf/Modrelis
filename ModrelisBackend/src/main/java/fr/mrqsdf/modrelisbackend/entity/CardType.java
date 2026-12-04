@@ -53,6 +53,9 @@ public class CardType {
             orphanRemoval = true)
     private List<CardField> cardFields = new ArrayList<>();
 
+    @Transient
+    private String description;
+
 
     public CardType() {
     }
@@ -135,5 +138,16 @@ public class CardType {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+    public void updateTimer() {
+        updatedAt = LocalDateTime.now();
+    }
+
+    public void setFileContent(String description) {
+        this.description = description;
+    }
+
+    public String getDescription() {
+        return description;
     }
 }

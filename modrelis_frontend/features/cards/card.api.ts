@@ -3,6 +3,7 @@ import { ApiRequestError, type ApiResponse } from "../response.api";
 export interface CardTypeDto {
     title: string;
     uuid: string;
+    description: string | null;
     createdAt: string;
     updatedAt: string;
 }
@@ -11,8 +12,24 @@ export interface CardDto {
     title: string;
     uuid: string;
     cardTypeUUID: string;
+    description: string | null;
+    fieldValues: CardFieldValue[];
     createdAt: string;
     updatedAt: string;
+}
+
+interface CardFieldValue {
+    key: string;
+    value: string;
+}
+
+interface CardTypeUpdate {
+    title: string;
+    description: string;
+}
+
+interface CardUpdate extends CardTypeUpdate {
+    fields: CardFieldValue[];
 }
 
 interface GetCardsOptions {
@@ -138,6 +155,20 @@ export async function createCard(projectUuid: string, cardTypeUUID: string, titl
         { method: "POST", body: JSON.stringify({ title, cardTypeUUID }) },
     );
     return result;
+}
+
+export function updateCardType(projectUuid: string, uuid: string, input: CardTypeUpdate) {
+    return request<ApiResponse<CardTypeDto>>(
+        `/api/projects/${encodeURIComponent(projectUuid)}/card-type/${encodeURIComponent(uuid)}`,
+        { method: "POST", body: JSON.stringify(input) },
+    );
+}
+
+export function updateCard(projectUuid: string, uuid: string, input: CardUpdate) {
+    return request<ApiResponse<CardDto>>(
+        `/api/projects/${encodeURIComponent(projectUuid)}/cards/${encodeURIComponent(uuid)}/update`,
+        { method: "POST", body: JSON.stringify(input) },
+    );
 }
 
 export async function createCardField(projectUuid: string, typeUuid: string, input: CardFieldInput) {

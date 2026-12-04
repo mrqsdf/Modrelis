@@ -53,6 +53,24 @@ public class CardFieldController {
                 .body(ApiResponse.of(info, data));
     }
 
+    @PostMapping("/{uuid}")
+    public ResponseEntity<ApiResponse<CardFieldDTO>> updateCardField(@PathVariable UUID cardTypeUuid, @PathVariable UUID projectUuid, @PathVariable UUID uuid, @Valid @RequestBody CreateFieldDTO request) {
+        CardField field = cardFieldService.updateCardField(uuid, cardTypeUuid, projectUuid, request);
+
+        CardFieldDTO data = new CardFieldDTO(
+                field.getField(),
+                field.getUuid(),
+                field.isObligatory(),
+                field.getType()
+        );
+
+        ApiInfo info = ApiInfo.CARD_FIELD_UPDATED;
+
+        return ResponseEntity
+                .status(info.httpStatus())
+                .body(ApiResponse.of(info, data));
+    }
+
     @DeleteMapping("/{uuid}")
     public ResponseEntity<ApiResponse<Void>> removeCardField(@PathVariable UUID cardTypeUuid, @PathVariable UUID projectUuid, @PathVariable UUID uuid) {
         cardFieldService.removeCardField(uuid, cardTypeUuid, projectUuid);

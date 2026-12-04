@@ -163,6 +163,22 @@ Content-Type: application/json
     });
 %}
 
+### Update the field definition
+POST {{baseUrl}}/api/projects/{{cardFieldTestProjectUuid}}/card-type/{{cardFieldTestCardTypeUuid}}/fields/{{cardFieldTestUuid}}
+Content-Type: application/json
+
+{"field": "Priority", "obligatory": false, "fieldType": "NUMBER"}
+
+> {%
+    client.test("The field definition is updated", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.code === "CARD_FIELD_UPDATED", "Unexpected API code");
+        client.assert(response.body.data.field === "Priority", "Wrong field name");
+        client.assert(response.body.data.fieldType === "NUMBER", "Wrong field type");
+        client.assert(response.body.data.obligatory === false, "Wrong obligatory flag");
+    });
+%}
+
 ### 10. Delete the card field
 DELETE {{baseUrl}}/api/projects/{{cardFieldTestProjectUuid}}/card-type/{{cardFieldTestCardTypeUuid}}/fields/{{cardFieldTestUuid}}
 

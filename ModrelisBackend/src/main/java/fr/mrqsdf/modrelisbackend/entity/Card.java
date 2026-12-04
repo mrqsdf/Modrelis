@@ -1,5 +1,6 @@
 package fr.mrqsdf.modrelisbackend.entity;
 
+import fr.mrqsdf.modrelisbackend.storage.file.json.CardFieldJson;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -8,6 +9,7 @@ import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Entity(name = "card")
@@ -38,6 +40,13 @@ public class Card {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false, columnDefinition = "DATETIME(3)")
     private LocalDateTime updatedAt;
+
+    @Transient
+    private String description;
+
+    @Transient
+    private List<CardFieldJson> fieldValues = List.of();
+
 
     public Card() {
     }
@@ -94,5 +103,21 @@ public class Card {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+    public void updateTimer() {
+        updatedAt = LocalDateTime.now();
+    }
+
+    public void setFileContent(String description, List<CardFieldJson> fieldValues) {
+        this.description = description;
+        this.fieldValues = fieldValues == null ? List.of() : List.copyOf(fieldValues);
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public List<CardFieldJson> getFieldValues() {
+        return fieldValues;
     }
 }

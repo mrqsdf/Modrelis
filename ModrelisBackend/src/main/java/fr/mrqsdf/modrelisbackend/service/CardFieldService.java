@@ -1,6 +1,7 @@
 package fr.mrqsdf.modrelisbackend.service;
 
 import fr.mrqsdf.modrelisbackend.dto.card.field.CardFieldDTO;
+import fr.mrqsdf.modrelisbackend.dto.card.field.CreateFieldDTO;
 import fr.mrqsdf.modrelisbackend.dto.info.ApiInfo;
 import fr.mrqsdf.modrelisbackend.entity.CardField;
 import fr.mrqsdf.modrelisbackend.entity.CardType;
@@ -10,6 +11,7 @@ import fr.mrqsdf.modrelisbackend.exception.ApiException;
 import fr.mrqsdf.modrelisbackend.repository.CardFieldRepository;
 import fr.mrqsdf.modrelisbackend.repository.CardTypeRepository;
 import fr.mrqsdf.modrelisbackend.repository.ProjectRepository;
+import jakarta.validation.Valid;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -87,4 +89,21 @@ public class CardFieldService {
     }
 
 
+    public CardField updateCardField(UUID uuid, UUID cardTypeUuid, UUID projectUuid, @Valid CreateFieldDTO request) {
+        CardField cardField = cardFieldRepository
+                .findByUuidAndCardType_UuidAndCardType_Project_Uuid(
+                        uuid,
+                        cardTypeUuid,
+                        projectUuid
+                )
+                .orElseThrow(() ->
+                        new ApiException(ApiInfo.CARD_FIELD_NOT_FOUND)
+                );
+
+        cardField.setField(request.field());
+        cardField.setObligatory(request.obligatory());
+        cardField.setType(request.fieldType());
+
+        return cardFieldRepository.save(cardField);
+    }
 }

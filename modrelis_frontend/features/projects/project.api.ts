@@ -1,4 +1,34 @@
 import type { ProjectDto } from "./project.types";
+import { ApiRequestError, type ApiResponse } from "../response.api";
+
+async function mutateProject<T>(path: string, method: "POST" | "DELETE", body?: { name: string } | { description: string }): Promise<T> {
+    const response = await fetch(path, {
+        method,
+        headers: {
+            Accept: "application/json",
+            ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+    });
+
+    if (!response.ok) {
+        throw new ApiRequestError(response.status, await response.json().catch(() => undefined));
+    }
+
+    return response.json();
+}
+
+export function createProject(name: string) {
+    return mutateProject<ApiResponse<ProjectDto>>("/api/projects", "POST", { name });
+}
+
+export function updateProject(projectUuid: string, description: string) {
+    return mutateProject<ProjectDto>(`/api/projects/${encodeURIComponent(projectUuid)}`, "POST", { description });
+}
+
+export function deleteProject(projectUuid: string) {
+    return mutateProject<ApiResponse<null>>(`/api/projects/${encodeURIComponent(projectUuid)}`, "DELETE");
+}
 
 export async function getProjects(
     signal?: AbortSignal,

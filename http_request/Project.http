@@ -67,6 +67,29 @@ Content-Type: application/json
     });
 %}
 
+### Update the project JSON
+POST {{baseUrl}}/api/projects/{{projectTestUuid}}
+Content-Type: application/json
+
+{"description": "Première description du projet"}
+
+> {%
+    client.test("Project update returns the new description", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.description === "Première description du projet", "Wrong description");
+    });
+%}
+
+### Read the updated project
+GET {{baseUrl}}/api/projects/{{projectTestUuid}}
+
+> {%
+    client.test("Project description survives a separate request", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.description === "Première description du projet", "Wrong persisted description");
+    });
+%}
+
 ### 5. Delete the project
 DELETE {{baseUrl}}/api/projects/{{projectTestUuid}}
 

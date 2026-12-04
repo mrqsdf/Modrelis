@@ -3,7 +3,9 @@
 import {useParams} from "next/navigation";
 import {useEffect, useState} from "react";
 import type {ProjectDto} from "@/features/projects/project.types";
-import {getProject} from "@/features/projects/project.api";
+import {getProject, updateProject} from "@/features/projects/project.api";
+import ActionForm from "../ActionForm";
+import {useApiFeedback} from "../ApiFeedback";
 
 export function ProjectSkeleton() {
     return (
@@ -21,6 +23,7 @@ function Project() {
     const [project, setProject] = useState<ProjectDto | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string>();
+    const { succeed } = useApiFeedback();
     const uuid = projectSlug?.split("--").at(-1) || "";
 
 
@@ -36,7 +39,7 @@ function Project() {
 
             try {
                 const project = await getProject(uuid, controller.signal);
-                setProject(project);
+                if (!controller.signal.aborted) setProject(project);
             } catch (err) {
                 if (!controller.signal.aborted) {
                     setError(
@@ -82,6 +85,18 @@ function Project() {
             <p className="rounded-[10px] bg-(--tonal-a10) p-4 text-zinc-300">
                 Créé le {new Date(project.createdAt).toLocaleDateString("fr-FR")}
             </p>
+            <ActionForm key={project.uuid} label="Save" resetOnSuccess={false} action={async form => {
+                const description = String(form.get("description"));
+                if (!description.trim()) throw new Error("Saisis une description.");
+                setProject(await updateProject(project.uuid, description));
+                succeed("Les modifications du projet ont été enregistrées.");
+            }}>
+                <label className="block space-y-2">
+                    <span>Description du projet</span>
+                    <textarea name="description" defaultValue={project.description ?? ""} required
+                              className="min-h-32 w-full resize-y rounded-[10px] bg-(--tonal-a10) p-4" />
+                </label>
+            </ActionForm>
         </div>
     );
 }

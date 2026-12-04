@@ -140,6 +140,80 @@ Content-Type: application/json
     });
 %}
 
+### First update writes the card JSON
+POST {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards/{{cardTestUuid}}/update
+Content-Type: application/json
+
+{
+  "title": "HTTP card revision one",
+  "description": "Première révision",
+  "fields": [{"key": "priority", "value": "low"}]
+}
+
+> {%
+    client.test("First card update succeeds", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.code === "CARD_UPDATED", "Unexpected API code");
+        client.assert(response.body.data.fieldValues[0].value === "low", "Wrong field value");
+    });
+%}
+
+### Read the first revision to populate the cache
+GET {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards/{{cardTestUuid}}
+
+> {%
+    client.test("First revision is loaded", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.description === "Première révision", "Wrong description");
+        client.assert(response.body.fieldValues[0].value === "low", "Wrong field value");
+    });
+%}
+
+### Second update replaces the same JSON file
+POST {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards/{{cardTestUuid}}/update
+Content-Type: application/json
+
+{
+  "title": "HTTP card revision two",
+  "description": "Deuxième révision",
+  "fields": [{"key": "priority", "value": "high"}]
+}
+
+> {%
+    client.test("Second card update succeeds", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.assert(response.body.code === "CARD_UPDATED", "Unexpected API code");
+        client.assert(response.body.data.description === "Deuxième révision", "Wrong description");
+    });
+%}
+
+### Reject a null field entry
+POST {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards/{{cardTestUuid}}/update
+Content-Type: application/json
+
+{"title": "Rejected update", "description": "Must not be persisted", "fields": [null]}
+
+> {%
+    client.test("Null field entry is rejected", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.code === "INVALID_REQUEST_DATA", "Unexpected API code");
+    });
+%}
+
+### Read the last successful revision from the filtered list
+GET {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards?cardTypeUuid={{cardTestCardTypeUuid}}
+
+> {%
+    client.test("Filtered list returns the last successful update", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        const card = response.body.find(card => card.uuid === client.global.get("cardTestUuid"));
+        client.assert(card, "Expected the updated card");
+        client.assert(card.title === "HTTP card revision two", "Wrong title");
+        client.assert(card.description === "Deuxième révision", "Wrong persisted description");
+        client.assert(card.fieldValues.length === 1 && card.fieldValues[0].value === "high", "Wrong field values");
+    });
+%}
+
 ### 9. Delete the card
 DELETE {{baseUrl}}/api/projects/{{cardTestProjectUuid}}/cards/{{cardTestUuid}}
 
