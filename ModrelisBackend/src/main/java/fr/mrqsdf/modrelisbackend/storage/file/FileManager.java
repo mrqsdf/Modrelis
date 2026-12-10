@@ -9,6 +9,7 @@ import fr.mrqsdf.modrelisbackend.entity.CardType;
 import fr.mrqsdf.modrelisbackend.entity.Project;
 import fr.mrqsdf.modrelisbackend.exception.ApiException;
 import fr.mrqsdf.modrelisbackend.storage.file.json.*;
+import fr.mrqsdf.modrelisbackend.storage.git.GitRepositoryManager;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
@@ -42,9 +43,22 @@ public class FileManager {
 
     public void saveProject(Project project, String description) {
         UUID projectUuid = project.getUuid();
-        ProjectJson data = new ProjectJson(description, project.getName(), projectUuid.toString());
-        Path path = projectDirectory(projectUuid).resolve(fileName("project", projectUuid));
-        saveJsonFile(new JsonFile<>(projectUuid, data), path, ApiInfo.PROJECT_SAVE_ERROR);
+
+        Path projectPath = projectDirectory(projectUuid);
+        Path jsonPath = projectPath.resolve(fileName("project", projectUuid));
+
+        ProjectJson data = new ProjectJson(
+                description,
+                project.getName(),
+                projectUuid.toString()
+        );
+
+        saveJsonFile(
+                new JsonFile<>(projectUuid, data),
+                jsonPath,
+                ApiInfo.PROJECT_SAVE_ERROR,
+                projectPath
+        );
     }
 
 
@@ -52,7 +66,7 @@ public class FileManager {
         UUID cardTypeUuid = cardType.getUuid();
         Path path = projectDirectory(cardType.getProject().getUuid())
                 .resolve("cardtypes").resolve(fileName("cardtype", cardTypeUuid));
-        saveJsonFile(new JsonFile<>(cardTypeUuid, new CardTypeJson(description)), path, ApiInfo.CARD_TYPE_SAVE_ERROR);
+        saveJsonFile(new JsonFile<>(cardTypeUuid, new CardTypeJson(description)), path, ApiInfo.CARD_TYPE_SAVE_ERROR, projectDirectory(cardType.getProject().getUuid()));
     }
 
     public void saveCard(Card card, String description, List<CardFieldJson> fields) {
@@ -60,7 +74,7 @@ public class FileManager {
         Path path = projectDirectory(card.getProject().getUuid())
                 .resolve("cards").resolve(fileName("card", cardUuid));
         saveJsonFile(new JsonFile<>(cardUuid, new CardJson(description, card.getTitle(), fields)),
-                path, ApiInfo.CARD_SAVE_ERROR);
+                path, ApiInfo.CARD_SAVE_ERROR, projectDirectory(card.getProject().getUuid()));
     }
 
     public JsonFile<ProjectJson> loadProjectJson(File file) {
@@ -130,7 +144,7 @@ public class FileManager {
         return prefix + "-" + uuid + ".json";
     }
 
-    private static void saveJsonFile(JsonFile<?> jsonFile, Path file, ApiInfo info) {
+    private static void saveJsonFile(JsonFile<?> jsonFile, Path file, ApiInfo info, Path projectPath) {
         Path target = file.toAbsolutePath();
 
         try {
@@ -148,6 +162,12 @@ public class FileManager {
                         StandardCopyOption.ATOMIC_MOVE,
                         StandardCopyOption.REPLACE_EXISTING
                 );
+
+                try(GitRepositoryManager manager = new GitRepositoryManager(projectPath)) {
+                    manager.addAndCommitFile(target, "Update " + target.getFileName());
+                }
+
+
             } finally {
                 Files.deleteIfExists(temporaryFile);
             }
