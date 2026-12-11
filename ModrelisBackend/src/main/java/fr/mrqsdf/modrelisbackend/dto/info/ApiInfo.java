@@ -4,6 +4,19 @@ import org.springframework.http.HttpStatus;
 
 public enum ApiInfo {
 
+    PAGE_CREATED("PAGE_CREATED", "La page a bien été créée", HttpStatus.CREATED),
+    PAGE_UPDATED("PAGE_UPDATED", "La page a bien été mise à jour", HttpStatus.OK),
+    PAGE_MOVED("PAGE_MOVED", "La page a bien été déplacée", HttpStatus.OK),
+    PAGE_REMOVED("PAGE_REMOVED", "La page a bien été supprimée", HttpStatus.OK),
+    PAGE_NOT_FOUND("PAGE_NOT_FOUND", "La page demandée n'existe pas dans ce projet", HttpStatus.NOT_FOUND),
+    PAGE_PARENT_NOT_FOUND("PAGE_PARENT_NOT_FOUND", "La page parente n'existe pas dans ce projet", HttpStatus.NOT_FOUND),
+    PAGE_PARENT_CYCLE("PAGE_PARENT_CYCLE", "Une page ne peut pas être déplacée sous elle-même ou sous un descendant", HttpStatus.CONFLICT),
+    PAGE_CONTENT_CHANGED("PAGE_CONTENT_CHANGED", "La page a été modifiée depuis son ouverture", HttpStatus.CONFLICT),
+    PAGE_HAS_CHILDREN("PAGE_HAS_CHILDREN", "Déplace les sous-pages avant de supprimer cette page", HttpStatus.CONFLICT),
+    PAGE_SAVE_ERROR("PAGE_SAVE_ERROR", "Impossible de sauvegarder la page", HttpStatus.INTERNAL_SERVER_ERROR),
+    PAGE_LOAD_ERROR("PAGE_LOAD_ERROR", "Impossible de charger la page", HttpStatus.INTERNAL_SERVER_ERROR),
+    PAGE_DELETE_ERROR("PAGE_DELETE_ERROR", "Impossible de supprimer le fichier de la page", HttpStatus.INTERNAL_SERVER_ERROR),
+
     CARD_CREATED("CARD_CREATED", "La carte a bien été créée", HttpStatus.CREATED),
 
     CARD_REMOVED("CARD_REMOVED", "La carte a bien été supprimée", HttpStatus.OK),

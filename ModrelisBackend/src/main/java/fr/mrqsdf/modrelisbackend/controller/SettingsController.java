@@ -1,12 +1,14 @@
 package fr.mrqsdf.modrelisbackend.controller;
 
+import fr.mrqsdf.modrelisbackend.configuration.ModrelisPrincipal;
+
 import fr.mrqsdf.modrelisbackend.dto.settings.SettingsDTO.*;
 import fr.mrqsdf.modrelisbackend.service.SettingsService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,6 +42,11 @@ public class SettingsController {
         return settings.updateRole(roleId, input);
     }
 
+    @GetMapping("/projects")
+    public List<ProjectOption> projects() {
+        return settings.projects();
+    }
+
     @GetMapping("/projects/{projectId}/members")
     public List<MemberView> members(@PathVariable UUID projectId) {
         return settings.members(projectId);
@@ -59,7 +66,8 @@ public class SettingsController {
 
     @PutMapping("/users/{userId}/global-role")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void setGlobalRole(@PathVariable UUID userId, @RequestBody GlobalRoleInput input, Principal principal) {
-        settings.setGlobalRole(userId, input.roleId(), principal.getName());
+    public void setGlobalRole(@PathVariable UUID userId, @RequestBody GlobalRoleInput input,
+                              @AuthenticationPrincipal ModrelisPrincipal account) {
+        settings.setGlobalRole(userId, input.roleId(), account.getUserId());
     }
 }

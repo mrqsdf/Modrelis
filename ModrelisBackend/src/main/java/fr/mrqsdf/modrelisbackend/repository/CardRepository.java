@@ -1,7 +1,9 @@
 package fr.mrqsdf.modrelisbackend.repository;
 
 import fr.mrqsdf.modrelisbackend.entity.Card;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 
 import java.util.List;
 import java.util.Optional;
@@ -21,4 +23,6 @@ public interface CardRepository extends JpaRepository<Card, UUID> {
             UUID projectUuid
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Card> findForUpdateByUuidAndProject_Uuid(UUID cardUuid, UUID projectUuid);
 }

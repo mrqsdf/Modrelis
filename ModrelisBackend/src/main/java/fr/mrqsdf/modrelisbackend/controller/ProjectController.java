@@ -1,5 +1,7 @@
 package fr.mrqsdf.modrelisbackend.controller;
 
+import fr.mrqsdf.modrelisbackend.configuration.ModrelisPrincipal;
+
 
 import fr.mrqsdf.modrelisbackend.dto.info.ApiInfo;
 import fr.mrqsdf.modrelisbackend.dto.info.ApiResponse;
@@ -11,6 +13,7 @@ import fr.mrqsdf.modrelisbackend.entity.Project;
 import fr.mrqsdf.modrelisbackend.service.ProjectService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -27,8 +30,8 @@ public class ProjectController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProjectDTO>> getProjects() {
-        List<ProjectDTO> projects = projectService.getProjects();
+    public ResponseEntity<List<ProjectDTO>> getProjects(@AuthenticationPrincipal ModrelisPrincipal account) {
+        List<ProjectDTO> projects = projectService.getProjects(account.getUserId());
 
         return ResponseEntity.ok(projects);
     }
@@ -56,9 +59,10 @@ public class ProjectController {
 
     @PostMapping()
     public ResponseEntity<ApiResponse<ProjectDTO>> addProject(
-            @Valid @RequestBody CreateProjectDTO request
+            @Valid @RequestBody CreateProjectDTO request,
+            @AuthenticationPrincipal ModrelisPrincipal account
     ) {
-        Project project = projectService.registerNewProject(request.name());
+        Project project = projectService.registerNewProject(request.name(), account.getUserId());
 
         ProjectDTO data = new ProjectDTO(
                 project.getName(),

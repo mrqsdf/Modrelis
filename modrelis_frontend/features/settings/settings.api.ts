@@ -12,6 +12,7 @@ export type Role = {
     fixedName: boolean;
 };
 export type Member = { userId: string; username: string; email: string; roleId: string };
+export type ProjectOption = { uuid: string; name: string };
 type UserInput = { email: string; username: string };
 type RoleInput = Pick<Role, "name" | "adminRole" | "permissionIds">;
 
@@ -32,6 +33,7 @@ async function request<T>(path: string, { method = "GET", body, signal }: {
 export const getUsers = (signal: AbortSignal) => request<SettingsUser[]>("/api/users", { signal });
 export const getRoles = (signal: AbortSignal) => request<Role[]>("/api/settings/roles", { signal });
 export const getPermissions = (signal: AbortSignal) => request<Permission[]>("/api/settings/permissions", { signal });
+export const getSettingsProjects = (signal: AbortSignal) => request<ProjectOption[]>("/api/settings/projects", { signal });
 export const createUser = (body: UserInput & { password: string }) =>
     request<ApiResponse<SettingsUser>>("/api/users", { method: "POST", body });
 export const updateUser = (id: string, body: UserInput) =>

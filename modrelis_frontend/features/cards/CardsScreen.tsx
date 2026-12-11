@@ -5,12 +5,13 @@ import {useParams, useRouter} from "next/navigation";
 import {createContext, useContext, useEffect, useState, type ReactNode} from "react";
 import CardData from "./CardData";
 import ActionForm from "../ActionForm";
-import { useApiFeedback } from "../ApiFeedback";
+import {useApiFeedback} from "../ApiFeedback";
 import {
     createCard, createCardField, createCardType, deleteCard, deleteCardField, getCard,
-    getCardFields, getCards, getCardType, getCardTypes, updateCard, updateCardField, updateCardType,
+    getCardFields, getCards, getCardType, getCardTypes, updateCardField,
     type CardDto, type CardTypeDto, type CardFieldDto, type CardFieldInput, type FieldType,
 } from "./card.api";
+import {CollaborativeDescription, CollaborativeTitle} from "@/features/cards/CollaborativeDescription";
 
 const panel = "rounded-[10px] bg-(--tonal-a10)";
 const input = `${panel} w-full min-w-0 px-4 py-2 text-zinc-100`;
@@ -85,7 +86,8 @@ function TitleForm({label, maxLength, save}: {
 }) {
     return (
         <details className="space-y-3">
-            <summary className="w-fit cursor-pointer list-none rounded-xl bg-(--tonal-a10) px-4 py-2 text-sm hover:bg-(--tonal-a20)">{label}</summary>
+            <summary
+                className="w-fit cursor-pointer list-none rounded-xl bg-(--tonal-a10) px-4 py-2 text-sm hover:bg-(--tonal-a20)">{label}</summary>
             <ActionForm label={label} action={async form => {
                 const title = String(form.get("title")).trim();
                 if (!title) throw new Error("Saisis un titre.");
@@ -104,28 +106,28 @@ function FieldForm({save, field, cancel}: {
     cancel?: () => void;
 }) {
     const form = (
-            <ActionForm label={field ? "Enregistrer" : "Ajouter le champ"}
-                        action={async form => {
-                            const name = String(form.get("field")).trim();
-                            if (!name) throw new Error("Saisis un nom de champ.");
-                            await save({
-                                field: name,
-                                fieldType: form.get("fieldType") as FieldType,
-                                obligatory: form.has("obligatory"),
-                            });
-                        }}>
-                <input className={input} aria-label="Nom du champ" placeholder="Nom du champ"
-                       name="field" defaultValue={field?.field} required maxLength={150}/>
-                <select className={input} aria-label="Type du champ" name="fieldType"
-                        defaultValue={field?.fieldType ?? "STRING"}>
-                    {Object.entries(fieldTypes).map(([value, name]) => <option key={value}
-                                                                               value={value}>{name}</option>)}
-                </select>
-                <label className="flex items-center gap-2">
-                    <input type="checkbox" name="obligatory" defaultChecked={field?.obligatory}/> Obligatoire
-                </label>
-                {cancel && <button type="button" className="text-sm underline" onClick={cancel}>Annuler</button>}
-            </ActionForm>
+        <ActionForm label={field ? "Enregistrer" : "Ajouter le champ"}
+                    action={async form => {
+                        const name = String(form.get("field")).trim();
+                        if (!name) throw new Error("Saisis un nom de champ.");
+                        await save({
+                            field: name,
+                            fieldType: form.get("fieldType") as FieldType,
+                            obligatory: form.has("obligatory"),
+                        });
+                    }}>
+            <input className={input} aria-label="Nom du champ" placeholder="Nom du champ"
+                   name="field" defaultValue={field?.field} required maxLength={150}/>
+            <select className={input} aria-label="Type du champ" name="fieldType"
+                    defaultValue={field?.fieldType ?? "STRING"}>
+                {Object.entries(fieldTypes).map(([value, name]) => <option key={value}
+                                                                           value={value}>{name}</option>)}
+            </select>
+            <label className="flex items-center gap-2">
+                <input type="checkbox" name="obligatory" defaultChecked={field?.obligatory}/> Obligatoire
+            </label>
+            {cancel && <button type="button" className="text-sm underline" onClick={cancel}>Annuler</button>}
+        </ActionForm>
     );
     if (field) return form;
     return (
@@ -145,7 +147,7 @@ function FieldRow({field, save, remove}: {
 }) {
     const [editing, setEditing] = useState(false);
     const [pending, setPending] = useState(false);
-    const { fail } = useApiFeedback();
+    const {fail} = useApiFeedback();
 
     async function handleDelete() {
         if (!window.confirm("Supprimer ce champ ?")) return;
@@ -166,9 +168,9 @@ function FieldRow({field, save, remove}: {
                     {fieldTypes[field.fieldType]}{field.obligatory ? " · Obligatoire" : ""}
                 </span>
                 {!editing && <button type="button" disabled={pending}
-                                    className="rounded-md bg-(--tonal-a10) px-2 py-1 text-sm hover:bg-(--tonal-a20) disabled:opacity-50"
-                                    aria-label={`Modifier le champ ${field.field}`}
-                                    onClick={() => setEditing(true)}>Modifier</button>}
+                                     className="rounded-md bg-(--tonal-a10) px-2 py-1 text-sm hover:bg-(--tonal-a20) disabled:opacity-50"
+                                     aria-label={`Modifier le champ ${field.field}`}
+                                     onClick={() => setEditing(true)}>Modifier</button>}
                 <button className="text-red-300 disabled:opacity-50" type="button" disabled={pending || editing}
                         aria-label={`Supprimer le champ ${field.field}`} onClick={handleDelete}>
                     {pending ? "Suppression…" : "Supprimer"}
@@ -193,8 +195,11 @@ const TypesContext = createContext<{
     add: (title: string) => Promise<void>;
     update: (type: CardTypeDto) => void;
 }>({
-    add: async () => { throw new Error("Liste des types indisponible."); },
-    update: () => {},
+    add: async () => {
+        throw new Error("Liste des types indisponible.");
+    },
+    update: () => {
+    },
 });
 
 export function CardsWorkspace({children}: { children: ReactNode }) {
@@ -202,7 +207,8 @@ export function CardsWorkspace({children}: { children: ReactNode }) {
     const projectUuid = uuidFromSlug(projectSlug);
     if (!projectUuid) return <ErrorMessage message="UUID de projet invalide."/>;
     const base = `/${encodeURIComponent(projectSlug)}/c`;
-    return <CardsWorkspaceContent key={projectUuid} projectUuid={projectUuid} base={base}>{children}</CardsWorkspaceContent>;
+    return <CardsWorkspaceContent key={projectUuid} projectUuid={projectUuid}
+                                  base={base}>{children}</CardsWorkspaceContent>;
 }
 
 function CardsWorkspaceContent({projectUuid, base, children}: ProjectScope & { children: ReactNode }) {
@@ -210,7 +216,7 @@ function CardsWorkspaceContent({projectUuid, base, children}: ProjectScope & { c
     const [load] = useState(() => (signal: AbortSignal) => getCardTypes(projectUuid, signal));
     const {data, error} = useLoader(load);
     const [changes, setChanges] = useState<Record<string, CardTypeDto>>({});
-    const { confirm } = useApiFeedback();
+    const {confirm} = useApiFeedback();
     const types = data && Object.values({
         ...Object.fromEntries(data.map(type => [type.uuid, type])),
         ...changes,
@@ -222,13 +228,15 @@ function CardsWorkspaceContent({projectUuid, base, children}: ProjectScope & { c
             types, error,
             add: async title => {
                 const type = await confirm(createCardType(projectUuid, title));
-                setChanges(items => ({ ...items, [type.uuid]: type }));
+                setChanges(items => ({...items, [type.uuid]: type}));
             },
-            update: type => setChanges(items => ({ ...items, [type.uuid]: type })),
+            update: type => setChanges(items => ({...items, [type.uuid]: type})),
         }}>
-            <div className="min-h-dvh bg-(--tonal-a0) lg:m-3 lg:grid lg:min-h-[calc(100dvh-1.5rem)] lg:grid-cols-[clamp(9rem,18vw,13rem)_minmax(0,1fr)] lg:rounded-2xl lg:border lg:border-white/20">
+            <div
+                className="min-h-dvh bg-(--tonal-a0) lg:m-3 lg:grid lg:min-h-[calc(100dvh-1.5rem)] lg:grid-cols-[clamp(9rem,18vw,13rem)_minmax(0,1fr)] lg:rounded-2xl lg:border lg:border-white/20">
                 <nav aria-label="Types de cartes" className="hidden space-y-2 border-r border-white/20 p-3 lg:block">
-                    <Link href={base} className={navLink} aria-current={!cardSlug ? "page" : undefined}>Toutes les cartes</Link>
+                    <Link href={base} className={navLink} aria-current={!cardSlug ? "page" : undefined}>Toutes les
+                        cartes</Link>
                     {error && <ErrorMessage message={error}/>}
                     {!types && !error && <CardsSkeleton/>}
                     {types?.map(type => (
@@ -315,51 +323,48 @@ function TypeDetails({projectUuid, base, uuid, type, fields, cards}: ItemScope &
 }) {
     const [currentFields, setFields] = useState(fields);
     const [currentCards, setCards] = useState(cards);
-    const [currentType, setType] = useState(type);
-    const { update } = useContext(TypesContext);
-    const { confirm } = useApiFeedback();
+    const [currentTitle, setTitle] = useState(type.title);
+    const {update} = useContext(TypesContext);
+    const {confirm} = useApiFeedback();
     return (
-        <Screen back={base} title={currentType.title}
+        <Screen back={base} title={currentTitle}
                 action={<TitleForm label="Ajouter une carte" maxLength={255} save={async title => {
                     const card = await confirm(createCard(projectUuid, uuid, title));
                     setCards(items => [...items, card]);
                 }}/>}>
-            <ActionForm label="Save" resetOnSuccess={false} action={async form => {
-                const title = String(form.get("title")).trim();
-                if (!title) throw new Error("Saisis un titre.");
-                const updated = await confirm(updateCardType(projectUuid, uuid, {
-                    title,
-                    description: String(form.get("description")),
-                }));
-                setType(updated);
-                update(updated);
-            }}>
-                <label className="block space-y-2">
-                    <span>Titre du type de carte</span>
-                    <input className={input} name="title" defaultValue={currentType.title} required maxLength={150}/>
-                </label>
-                <label className="block space-y-2">
-                    <span>Description du type de carte</span>
-                    <textarea className={`${input} min-h-32 resize-y`} name="description"
-                              defaultValue={currentType.description ?? ""}/>
-                </label>
-            </ActionForm>
+            <CollaborativeDescription kind="card-types" projectUuid={projectUuid} entityUuid={uuid}
+                                      label="Description du type de carte"
+                                      onTitleChanged={title => {
+                                          setTitle(title);
+                                          update({...type, title});
+                                      }}
+                                      onFieldsChanged={async signal => {
+                                          const updated = await getCardFields(projectUuid, uuid, signal);
+                                          if (!signal.aborted) setFields(updated);
+                                      }}>
+                {({values, writable, setValue}) => (
+                    <CollaborativeTitle className={input} label="Titre du type de carte"
+                                        maxLength={150} disabled={!writable}
+                                        value={values.get("title") ?? currentTitle}
+                                        setValue={value => setValue("title", value)}/>
+                )}
+            </CollaborativeDescription>
             <section aria-label="Configuration des champs" className="space-y-4">
                 <h2 className="text-lg">Champs</h2>
                 <div className="grid gap-4 xl:grid-cols-2">
-                {currentFields.map(field => (
-                    <FieldRow key={field.uuid} field={field} save={async input => {
-                        const updated = await confirm(updateCardField(projectUuid, uuid, field.uuid, input));
-                        setFields(items => items.map(item => item.uuid === updated.uuid ? updated : item));
-                    }} remove={async () => {
-                        await confirm(deleteCardField(projectUuid, uuid, field.uuid));
-                        setFields(items => items.filter(item => item.uuid !== field.uuid));
-                    }}/>
-                ))}
+                    {currentFields.map(field => (
+                        <FieldRow key={field.uuid} field={field} save={async input => {
+                            const updated = await confirm(updateCardField(projectUuid, uuid, field.uuid, input));
+                            setFields(items => items.map(item => item.uuid === updated.uuid ? updated : item));
+                        }} remove={async () => {
+                            await confirm(deleteCardField(projectUuid, uuid, field.uuid));
+                            setFields(items => items.filter(item => item.uuid !== field.uuid));
+                        }}/>
+                    ))}
                 </div>
                 <FieldForm save={async input => {
                     const created = await confirm(createCardField(projectUuid, uuid, input));
-                    setFields(items => [...items, created]);
+                    setFields(items => items.some(item => item.uuid === created.uuid) ? items : [...items, created]);
                 }}/>
             </section>
             <section className="space-y-5 border-t border-white/20 pt-5">
@@ -387,17 +392,18 @@ function CardScreen({projectUuid, base, uuid}: ItemScope) {
     const {data, error} = useLoader(load);
     const router = useRouter();
     const [deleting, setDeleting] = useState(false);
-    const [savedCard, setSavedCard] = useState<CardDto>();
-    const { confirm, fail } = useApiFeedback();
+    const [liveTitle, setTitle] = useState<string>();
+    const [liveFields, setFields] = useState<{fields: CardFieldDto[]; choices: CardDto[]}>();
+    const {confirm, fail} = useApiFeedback();
     if (error) return <ErrorMessage message={error}/>;
     if (!data) return <CardsSkeleton/>;
-    const {type, fields, choices, related} = data;
-    const card = savedCard ?? data.card;
-    const fieldValues = new Map((card.fieldValues ?? []).map(field => [field.key, field.value]));
+    const {type, card, related} = data;
+    const {fields, choices} = liveFields ?? data;
+    const title = liveTitle ?? card.title;
     const back = itemHref(base, "cardtype", type.title, type.uuid);
 
     async function remove() {
-        if (!window.confirm(`Supprimer la carte « ${card.title} » ?`)) return;
+        if (!window.confirm(`Supprimer la carte « ${title} » ?`)) return;
         setDeleting(true);
         try {
             await confirm(deleteCard(projectUuid, uuid));
@@ -409,58 +415,60 @@ function CardScreen({projectUuid, base, uuid}: ItemScope) {
     }
 
     return (
-        <Screen back={back} title={card.title}
+        <Screen back={back} title={title}
                 action={<button type="button" disabled={deleting} onClick={remove}
                                 className="hidden rounded-xl bg-(--tonal-a10) px-4 py-2 text-sm text-red-300 hover:bg-(--tonal-a20) disabled:opacity-50 lg:inline-flex">
                     {deleting ? "Suppression…" : "Supprimer la carte"}
                 </button>}>
-            <ActionForm label="Save" resetOnSuccess={false} action={async form => {
-                const title = String(form.get("title")).trim();
-                if (!title) throw new Error("Saisis un titre.");
-                const updatedValues = new Map(fieldValues);
-                for (const field of fields) {
-                    updatedValues.set(field.field, String(form.get(field.uuid)));
-                }
-                setSavedCard(await confirm(updateCard(projectUuid, uuid, {
-                    title,
-                    description: String(form.get("description")),
-                    fields: Array.from(updatedValues, ([key, value]) => ({key, value})),
-                })));
-            }}>
-                <label className="block space-y-2">
-                    <span>Titre de la carte</span>
-                    <input className={input} name="title" defaultValue={card.title} required maxLength={255}/>
-                </label>
-                <div className="grid gap-4 lg:grid-cols-2">
-                {fields.map(field => (
-                    <label key={field.uuid} className="flex items-center gap-3">
-                        <span className="max-w-[40%] shrink-0 wrap-break-word">
-                            {field.field}{field.obligatory ? " *" : ""} :
-                        </span>
-                        {field.fieldType === "CARD" ? (
-                            <select className={input} name={field.uuid} defaultValue={fieldValues.get(field.field) ?? ""}
-                                    required={field.obligatory}>
-                                <option value="">Choisir une carte</option>
-                                {fieldValues.get(field.field) && !choices.some(choice => choice.uuid === fieldValues.get(field.field)) && (
-                                    <option value={fieldValues.get(field.field)}>Carte indisponible</option>
-                                )}
-                                {choices.map(choice => <option key={choice.uuid}
-                                                               value={choice.uuid}>{choice.title}</option>)}
-                            </select>
-                        ) : (
-                            <input className={input} name={field.uuid} defaultValue={fieldValues.get(field.field) ?? ""}
-                                   required={field.obligatory}
-                                   type={field.fieldType === "NUMBER" ? "number" : "text"}
-                                   step={field.fieldType === "NUMBER" ? "any" : undefined}/>
-                        )}
-                    </label>
-                ))}
-                </div>
-                <label className="block space-y-2">
-                    <span>Description</span>
-                    <textarea className={`${input} min-h-48 resize-y`} name="description" defaultValue={card.description ?? ""}/>
-                </label>
-            </ActionForm>
+            <CollaborativeDescription kind="cards" projectUuid={projectUuid} entityUuid={uuid}
+                                      label="Description" onTitleChanged={setTitle}
+                                      onFieldsChanged={async signal => {
+                                          const updated = await getCardFields(projectUuid, type.uuid, signal);
+                                          const options = updated.some(field => field.fieldType === "CARD")
+                                              ? await getCards(projectUuid, {signal}) : [];
+                                          if (!signal.aborted) setFields({fields: updated, choices: options});
+                                      }}>
+                {({values, writable, setValue}) => (
+                    <>
+                        <CollaborativeTitle className={input} label="Titre de la carte"
+                                            maxLength={255} disabled={!writable}
+                                            value={values.get("title") ?? title}
+                                            setValue={value => setValue("title", value)}/>
+                        <div className="grid gap-4 lg:grid-cols-2">
+                            {fields.map(field => {
+                                const key = `field:${field.field}`;
+                                const value = values.get(key) ?? "";
+                                return (
+                                    <label key={field.uuid} className="flex items-center gap-3">
+                                        <span className="max-w-[40%] shrink-0 wrap-break-word">
+                                            {field.field}{field.obligatory ? " *" : ""} :
+                                        </span>
+                                        {field.fieldType === "CARD" ? (
+                                            <select className={input} value={value} disabled={!writable}
+                                                    onChange={event => setValue(key, event.target.value)}
+                                                    required={field.obligatory}>
+                                                <option value="">Choisir une carte</option>
+                                                {value && !choices.some(choice => choice.uuid === value) && (
+                                                    <option value={value}>Carte indisponible</option>
+                                                )}
+                                                {choices.map(choice => (
+                                                    <option key={choice.uuid} value={choice.uuid}>{choice.title}</option>
+                                                ))}
+                                            </select>
+                                        ) : (
+                                            <input className={input} value={value} disabled={!writable}
+                                                   onChange={event => setValue(key, event.target.value)}
+                                                   required={field.obligatory}
+                                                   type={field.fieldType === "NUMBER" ? "number" : "text"}
+                                                   step={field.fieldType === "NUMBER" ? "any" : undefined}/>
+                                        )}
+                                    </label>
+                                );
+                            })}
+                        </div>
+                    </>
+                )}
+            </CollaborativeDescription>
             {related.length > 0 && (
                 <section className="hidden space-y-4 border-t border-white/20 pt-5 lg:block">
                     <h2 className="text-lg">Autres cartes de ce type</h2>

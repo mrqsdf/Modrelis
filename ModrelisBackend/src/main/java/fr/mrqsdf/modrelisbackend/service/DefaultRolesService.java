@@ -22,13 +22,14 @@ public class DefaultRolesService {
     );
 
     private static final List<String> PROJECT_READER_PERMISSIONS = List.of(
-            "project.read_project", "card.read_card_type", "card.read_card"
+            "project.read_project", "card.read_card_type", "card.read_card", "page.read_page"
     );
 
     private static final List<String> PROJECT_EDITOR_PERMISSIONS = List.of(
             "project.update_project",
             "card.create_card", "card.update_card", "card.delete_card",
-            "card.create_card_type", "card.update_card_type", "card.delete_card_type"
+            "card.create_card_type", "card.update_card_type", "card.delete_card_type",
+            "page.create_page", "page.update_page", "page.delete_page"
     );
 
     private static final List<String> PROJECT_OWNER_PERMISSIONS = List.of(

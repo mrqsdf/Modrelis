@@ -6,6 +6,7 @@ import { useApiFeedback } from "../ApiFeedback";
 import type { ProjectDto } from "./project.types";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { PageNavigation } from "../pages/PageNavigation";
 
 export default function ProjectsList({ sidebar = false }: { sidebar?: boolean }) {
     const { projectSlug } = useParams<{ projectSlug?: string }>();
@@ -154,11 +155,12 @@ export default function ProjectsList({ sidebar = false }: { sidebar?: boolean })
             ))}
         </ul>
         {sidebar && projectSlug && (
-            <div className="mt-4 border-t border-white/20 pt-3">
+            <div className="mt-4 space-y-3 border-t border-white/20 pt-3">
                 <Link href={`/${encodeURIComponent(projectSlug)}/c`}
                       className="block rounded-[10px] bg-(--tonal-a10) px-4 py-2.5 text-sm hover:bg-(--tonal-a20)">
                     Liste des fiches
                 </Link>
+                <PageNavigation/>
             </div>
         )}
         </nav>

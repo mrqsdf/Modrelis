@@ -25,6 +25,9 @@ public final class SettingsDTO {
     public record MemberView(UUID userId, String username, String email, UUID roleId) {
     }
 
+    public record ProjectOption(UUID uuid, String name) {
+    }
+
     public record MemberInput(@NotNull UUID roleId) {
     }
 

@@ -3,13 +3,11 @@
 import { useEffect, useState } from "react";
 import ActionForm from "../ActionForm";
 import { useApiFeedback } from "../ApiFeedback";
-import { getProjects } from "../projects/project.api";
-import type { ProjectDto } from "../projects/project.types";
 import { ApiRequestError } from "../response.api";
 import {
-    createUser, getMembers, getPermissions, getRoles, getUsers, removeMember,
+    createUser, getMembers, getPermissions, getRoles, getSettingsProjects, getUsers, removeMember,
     saveGlobalRole, saveMember, saveRole, updateUser,
-    type Member, type Permission, type Role, type SettingsUser,
+    type Member, type Permission, type ProjectOption, type Role, type SettingsUser,
 } from "./settings.api";
 
 const panel = "space-y-4 rounded-[10px] bg-(--tonal-a10) p-4 sm:p-5";
@@ -68,14 +66,14 @@ export default function SettingsScreen() {
     const [users, setUsers] = useState<SettingsUser[]>([]);
     const [roles, setRoles] = useState<Role[]>([]);
     const [permissions, setPermissions] = useState<Permission[]>([]);
-    const [projects, setProjects] = useState<ProjectDto[]>([]);
+    const [projects, setProjects] = useState<ProjectOption[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string>();
 
     useEffect(() => {
         const controller = new AbortController();
         const { signal } = controller;
-        Promise.all([getUsers(signal), getRoles(signal), getPermissions(signal), getProjects(signal)])
+        Promise.all([getUsers(signal), getRoles(signal), getPermissions(signal), getSettingsProjects(signal)])
             .then(([users, roles, permissions, projects]) => {
                 if (signal.aborted) return;
                 setUsers(users);
@@ -263,7 +261,7 @@ function RolesPanel({ roles, permissions, onSave }: {
     );
 }
 
-function ProjectsPanel({ projects, users, roles }: { projects: ProjectDto[]; users: SettingsUser[]; roles: Role[] }) {
+function ProjectsPanel({ projects, users, roles }: { projects: ProjectOption[]; users: SettingsUser[]; roles: Role[] }) {
     const [projectId, setProjectId] = useState("");
     if (projects.length === 0) return <p>Aucun projet à configurer.</p>;
     return (

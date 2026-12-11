@@ -1,18 +1,9 @@
 import Project, { ProjectSkeleton } from "@/features/projects/Project";
+import { ProjectMobileNavigation } from "@/features/pages/PageNavigation";
 import { Suspense } from "react";
 import Link from "next/link";
 
-async function CardsLink({ params }: { params: Promise<{ projectSlug: string }> }) {
-    const { projectSlug } = await params;
-    return (
-        <Link href={`/${encodeURIComponent(projectSlug)}/c`}
-              className="inline-flex rounded-md bg-(--primary-a10) px-4 py-2 text-white hover:bg-(--primary-a20)">
-            Afficher les cartes
-        </Link>
-    );
-}
-
-export default function ProjectPage({ params }: { params: Promise<{ projectSlug: string }> }) {
+export default function ProjectPage() {
   return (
       <section>
           <header className="border-b border-white/20 px-5 py-3">
@@ -22,9 +13,9 @@ export default function ProjectPage({ params }: { params: Promise<{ projectSlug:
           </header>
           <div className="mx-auto max-w-3xl space-y-5 p-5">
               <Suspense fallback={<ProjectSkeleton />}>
+                  <ProjectMobileNavigation />
                   <Project />
               </Suspense>
-              <Suspense fallback={null}><CardsLink params={params} /></Suspense>
           </div>
       </section>
   );

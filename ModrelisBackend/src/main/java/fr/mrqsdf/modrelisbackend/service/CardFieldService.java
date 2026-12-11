@@ -12,6 +12,7 @@ import fr.mrqsdf.modrelisbackend.repository.CardFieldRepository;
 import fr.mrqsdf.modrelisbackend.repository.CardTypeRepository;
 import fr.mrqsdf.modrelisbackend.repository.ProjectRepository;
 import jakarta.validation.Valid;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,11 +26,14 @@ public class CardFieldService {
     private final CardFieldRepository cardFieldRepository;
     private final ProjectRepository projectRepository;
     private final CardTypeRepository cardTypeRepository;
+    private final ApplicationEventPublisher events;
 
-    public CardFieldService(CardFieldRepository cardFieldRepository, ProjectRepository projectRepository, CardTypeRepository cardTypeRepository) {
+    public CardFieldService(CardFieldRepository cardFieldRepository, ProjectRepository projectRepository,
+                            CardTypeRepository cardTypeRepository, ApplicationEventPublisher events) {
         this.cardFieldRepository = cardFieldRepository;
         this.projectRepository = projectRepository;
         this.cardTypeRepository = cardTypeRepository;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -69,7 +73,9 @@ public class CardFieldService {
 
         CardField field = new CardField(cardType, title, fieldType, obligatory);
 
-        return cardFieldRepository.save(field);
+        var saved = cardFieldRepository.save(field);
+        events.publishEvent(new FieldsChanged(projectUuid, cardTypeUuid));
+        return saved;
 
     }
 
@@ -86,9 +92,11 @@ public class CardFieldService {
                 );
 
         cardFieldRepository.delete(card);
+        events.publishEvent(new FieldsChanged(projectUuid, cardTypeUuid));
     }
 
 
+    @Transactional
     public CardField updateCardField(UUID uuid, UUID cardTypeUuid, UUID projectUuid, @Valid CreateFieldDTO request) {
         CardField cardField = cardFieldRepository
                 .findByUuidAndCardType_UuidAndCardType_Project_Uuid(
@@ -104,6 +112,10 @@ public class CardFieldService {
         cardField.setObligatory(request.obligatory());
         cardField.setType(request.fieldType());
 
-        return cardFieldRepository.save(cardField);
+        var saved = cardFieldRepository.save(cardField);
+        events.publishEvent(new FieldsChanged(projectUuid, cardTypeUuid));
+        return saved;
     }
+
+    public record FieldsChanged(UUID projectUuid, UUID cardTypeUuid) {}
 }

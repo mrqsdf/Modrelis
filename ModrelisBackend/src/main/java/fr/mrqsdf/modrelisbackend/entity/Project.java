@@ -21,7 +21,6 @@ public class Project {
     @UuidGenerator
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "uuid", nullable = false, length = 36)
-
     private UUID uuid;
 
     @Column(name = "name", nullable = false)
@@ -45,6 +44,11 @@ public class Project {
             cascade = CascadeType.ALL,
             orphanRemoval = true)
     private List<Card> cards = new ArrayList<>();
+
+    @OneToMany(mappedBy = "project",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true)
+    private List<Page> pages = new ArrayList<>();
 
     @Transient
     private String description;

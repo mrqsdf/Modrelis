@@ -2,11 +2,16 @@ package fr.mrqsdf.modrelisbackend.service;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import fr.mrqsdf.modrelisbackend.configuration.ProjectAccess;
 import fr.mrqsdf.modrelisbackend.dto.info.ApiInfo;
 import fr.mrqsdf.modrelisbackend.dto.project.ProjectDTO;
 import fr.mrqsdf.modrelisbackend.entity.Project;
+import fr.mrqsdf.modrelisbackend.entity.ProjectUser;
 import fr.mrqsdf.modrelisbackend.exception.ApiException;
 import fr.mrqsdf.modrelisbackend.repository.ProjectRepository;
+import fr.mrqsdf.modrelisbackend.repository.ProjectUserRepository;
+import fr.mrqsdf.modrelisbackend.repository.RoleRepository;
+import fr.mrqsdf.modrelisbackend.repository.UserRepository;
 import fr.mrqsdf.modrelisbackend.storage.file.FileManager;
 import fr.mrqsdf.modrelisbackend.storage.file.json.ProjectJson;
 import org.springframework.stereotype.Service;
@@ -21,7 +26,10 @@ import java.util.UUID;
 public class ProjectService {
 
     private final FileManager fileManager;
-    private ProjectRepository projectRepository;
+    private final ProjectRepository projectRepository;
+    private final ProjectUserRepository members;
+    private final RoleRepository roles;
+    private final UserRepository users;
 
     private final Cache<UUID, Optional<ProjectJson>> projectContentCache = Caffeine.newBuilder()
             .maximumSize(1_000)
@@ -29,14 +37,18 @@ public class ProjectService {
             .build();
 
 
-    public ProjectService(ProjectRepository projectRepository, FileManager fileManager) {
+    public ProjectService(ProjectRepository projectRepository, FileManager fileManager,
+                          ProjectUserRepository members, RoleRepository roles, UserRepository users) {
         this.projectRepository = projectRepository;
         this.fileManager = fileManager;
+        this.members = members;
+        this.roles = roles;
+        this.users = users;
     }
 
     @Transactional(readOnly = true)
-    public List<ProjectDTO> getProjects() {
-        return projectRepository.findAll()
+    public List<ProjectDTO> getProjects(UUID userId) {
+        return projectRepository.findVisibleProjects(userId, ProjectAccess.READ_PROJECT)
                 .stream()
                 .map(this::toProjectDTO)
                 .toList();
@@ -62,14 +74,33 @@ public class ProjectService {
     }
 
     @Transactional
+    public Project registerNewProject(String projectName, UUID creatorId) {
+        var creator = users.findById(creatorId).orElseThrow(() -> new ApiException(ApiInfo.USER_NOT_FOUND));
+        var owner = roles.findByNameAndAdminRole("ROLE_PROJECT_OWNER", false)
+                .orElseThrow(() -> new ApiException(ApiInfo.ROLE_NOT_FOUND));
+        var project = registerNewProject(projectName);
+        members.save(new ProjectUser(project, creator, owner));
+        return project;
+    }
+
+    @Transactional
     public Project updateProject(UUID uuid, String description) {
-        Project project = projectRepository.findById(uuid)
+        return updateProject(uuid, description, false);
+    }
+
+    @Transactional
+    public void autosaveDescription(UUID uuid, String description) {
+        updateProject(uuid, description, true);
+    }
+
+    private Project updateProject(UUID uuid, String description, boolean deferCommit) {
+        Project project = projectRepository.findForUpdateByUuid(uuid)
                 .orElseThrow(() ->
                         new ApiException(ApiInfo.PROJECT_NOT_FOUND)
                 );
         project.updateTimer();
         projectRepository.flush();
-        fileManager.saveProject(project, description);
+        fileManager.saveProject(project, description, deferCommit);
         projectContentCache.invalidate(uuid);
         project.setFileContent(description);
         return project;
@@ -78,7 +109,7 @@ public class ProjectService {
 
     @Transactional
     public void removeProject(UUID uuid) {
-        Project project = projectRepository.findById(uuid)
+        Project project = projectRepository.findForUpdateByUuid(uuid)
                 .orElseThrow(() ->
                         new ApiException(ApiInfo.PROJECT_NOT_FOUND)
                 );

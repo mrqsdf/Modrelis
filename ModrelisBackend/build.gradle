@@ -39,6 +39,11 @@ dependencies {
     implementation("com.google.code.gson:gson:2.15.0")
 
     implementation("com.github.ben-manes.caffeine:caffeine:3.3.1")
+
+    implementation 'org.springframework.boot:spring-boot-starter-websocket'
+
+    implementation 'org.graalvm.polyglot:polyglot:25.3.4.1'
+    runtimeOnly 'org.graalvm.polyglot:js-community:25.3.4.1'
 }
 
 tasks.named('test') {

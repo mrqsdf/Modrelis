@@ -36,11 +36,8 @@ public class SecurityConfig {
     @Bean
     UserDetailsService userDetailsService(UserRepository users) {
         return email -> users.findByMailIgnoreCase(email.trim())
-                .map(user -> org.springframework.security.core.userdetails.User
-                        .withUsername(user.getMail())
-                        .password(user.getPassword())
-                        .authorities(globalAuthorities(user.getRole()))
-                        .build())
+                .map(user -> new ModrelisPrincipal(user.getUuid(), user.getMail(), user.getPassword(),
+                        globalAuthorities(user.getRole())))
                 .orElseThrow(() -> new UsernameNotFoundException("Identifiants invalides"));
     }
 
@@ -78,7 +75,8 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             SecurityContextRepository contexts,
-            CsrfTokenRepository csrfTokens
+            CsrfTokenRepository csrfTokens,
+            ProjectAccess projectAccess
     ) throws Exception {
         return http
                 .securityContext(context -> context.securityContextRepository(contexts))
@@ -90,6 +88,47 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/logging/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/logging/login").permitAll()
                         .requestMatchers("/api/settings/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/projects").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/projects").hasAuthority(ProjectAccess.CREATE_PROJECT)
+                        .requestMatchers(HttpMethod.GET, "/api/projects/{projectUuid}")
+                            .access(projectAccess.requires(ProjectAccess.READ_PROJECT))
+                        .requestMatchers(HttpMethod.POST, "/api/projects/{projectUuid}")
+                            .access(projectAccess.requires("permission.project.update_project.name"))
+                        .requestMatchers(HttpMethod.DELETE, "/api/projects/{projectUuid}")
+                            .access(projectAccess.requires("permission.project.delete_project.name"))
+                        .requestMatchers(HttpMethod.GET, "/api/projects/{projectUuid}/cards",
+                                "/api/projects/{projectUuid}/cards/*")
+                            .access(projectAccess.requires("permission.card.read_card.name"))
+                        .requestMatchers(HttpMethod.POST, "/api/projects/{projectUuid}/cards")
+                            .access(projectAccess.requires("permission.card.create_card.name"))
+                        .requestMatchers(HttpMethod.POST, "/api/projects/{projectUuid}/cards/*/update",
+                                "/api/projects/{projectUuid}/cards/*/move")
+                            .access(projectAccess.requires("permission.card.update_card.name"))
+                        .requestMatchers(HttpMethod.DELETE, "/api/projects/{projectUuid}/cards/*")
+                            .access(projectAccess.requires("permission.card.delete_card.name"))
+                        .requestMatchers(HttpMethod.GET, "/api/projects/{projectUuid}/card-type",
+                                "/api/projects/{projectUuid}/card-type/*", "/api/projects/{projectUuid}/card-type/*/fields")
+                            .access(projectAccess.requires("permission.card.read_card_type.name"))
+                        .requestMatchers(HttpMethod.POST, "/api/projects/{projectUuid}/card-type")
+                            .access(projectAccess.requires("permission.card.create_card_type.name"))
+                        .requestMatchers(HttpMethod.POST, "/api/projects/{projectUuid}/card-type/*",
+                                "/api/projects/{projectUuid}/card-type/*/fields", "/api/projects/{projectUuid}/card-type/*/fields/*")
+                            .access(projectAccess.requires("permission.card.update_card_type.name"))
+                        .requestMatchers(HttpMethod.DELETE, "/api/projects/{projectUuid}/card-type/*")
+                            .access(projectAccess.requires("permission.card.delete_card_type.name"))
+                        .requestMatchers(HttpMethod.DELETE, "/api/projects/{projectUuid}/card-type/*/fields/*")
+                            .access(projectAccess.requires("permission.card.update_card_type.name"))
+                        .requestMatchers(HttpMethod.GET, "/api/projects/{projectUuid}/pages", "/api/projects/{projectUuid}/pages/*")
+                            .access(projectAccess.requires("permission.page.read_page.name"))
+                        .requestMatchers(HttpMethod.POST, "/api/projects/{projectUuid}/pages")
+                            .access(projectAccess.requires("permission.page.create_page.name"))
+                        .requestMatchers(HttpMethod.PUT, "/api/projects/{projectUuid}/pages/*")
+                            .access(projectAccess.requires("permission.page.update_page.name"))
+                        .requestMatchers(HttpMethod.PATCH, "/api/projects/{projectUuid}/pages/*/parent")
+                            .access(projectAccess.requires("permission.page.update_page.name"))
+                        .requestMatchers(HttpMethod.DELETE, "/api/projects/{projectUuid}/pages/*")
+                            .access(projectAccess.requires("permission.page.delete_page.name"))
+                        .requestMatchers("/api/projects/**").denyAll()
                         .requestMatchers(HttpMethod.GET, "/api/users")
                             .hasAuthority("permission.user.read_user.name")
                         .requestMatchers(HttpMethod.POST, "/api/users/search")

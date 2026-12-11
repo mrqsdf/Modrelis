@@ -21,6 +21,8 @@ import fr.mrqsdf.modrelisbackend.storage.file.json.CardJson;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -117,25 +119,14 @@ public class CardService {
             UUID projectUuid,
             UUID cardUuid
     ) {
-        Card card = cardRepository
-                .findByUuidAndProject_Uuid(
-                        cardUuid,
-                        projectUuid
-                )
-                .orElseThrow(() ->
-                        new ApiException(ApiInfo.CARD_NOT_FOUND)
-                );
+        Card card = requireCardForUpdate(projectUuid, cardUuid);
 
         cardRepository.delete(card);
     }
 
     @Transactional
     public Card moveCard(UUID projectUuid, UUID cardUuid, UUID newCardTypeUuid) {
-        Card card = cardRepository
-                .findByUuidAndProject_Uuid(cardUuid, projectUuid)
-                .orElseThrow(() ->
-                        new ApiException(ApiInfo.CARD_NOT_FOUND)
-                );
+        Card card = requireCardForUpdate(projectUuid, cardUuid);
 
         CardType newCardType = cardTypeRepository
                 .findById(newCardTypeUuid)
@@ -157,19 +148,41 @@ public class CardService {
 
     @Transactional
     public Card updateCard(UUID projectUuid, UpdateCardDTO updateCardDTO, UUID cardUuid) {
-        Card card = cardRepository
-                .findByUuidAndProject_Uuid(cardUuid, projectUuid)
-                .orElseThrow(() ->
-                        new ApiException(ApiInfo.CARD_NOT_FOUND)
-                );
-
+        Card card = requireCardForUpdate(projectUuid, cardUuid);
         card.setTitle(updateCardDTO.title());
+        return saveCard(card, projectUuid, updateCardDTO.description(), updateCardDTO.fields(), false);
+    }
 
-        card.setFileContent(updateCardDTO.description(), updateCardDTO.fields());
+    @Transactional
+    public void autosave(UUID projectUuid, UUID cardUuid, String title, String description,
+                         Map<String, String> changedFields) {
+        Card card = requireCardForUpdate(projectUuid, cardUuid);
+        var current = fileManager.loadCardJson(projectUuid, cardUuid).orElse(null);
+        var fields = new LinkedHashMap<String, String>();
+        if (current != null && current.fields() != null) {
+            for (var field : current.fields()) {
+                if (field != null) fields.put(field.key(), field.value());
+            }
+        }
+        fields.putAll(changedFields);
+        if (title != null) card.setTitle(title);
+        String text = description != null || current == null ? description : current.description();
+        saveCard(card, projectUuid, text, fields.entrySet().stream()
+                .map(entry -> new CardFieldJson(entry.getKey(), entry.getValue())).toList(), true);
+    }
+
+    private Card requireCardForUpdate(UUID projectUuid, UUID cardUuid) {
+        return cardRepository.findForUpdateByUuidAndProject_Uuid(cardUuid, projectUuid)
+                .orElseThrow(() -> new ApiException(ApiInfo.CARD_NOT_FOUND));
+    }
+
+    private Card saveCard(Card card, UUID projectUuid, String description, List<CardFieldJson> fields,
+                          boolean deferCommit) {
+        card.setFileContent(description, fields);
         card.updateTimer();
         cardRepository.flush();
-        fileManager.saveCard(card, card.getDescription(), card.getFieldValues());
-        cardContentCache.invalidate(new CardKey(projectUuid, cardUuid));
+        fileManager.saveCard(card, card.getDescription(), card.getFieldValues(), deferCommit);
+        cardContentCache.invalidate(new CardKey(projectUuid, card.getUuid()));
         return card;
     }
 

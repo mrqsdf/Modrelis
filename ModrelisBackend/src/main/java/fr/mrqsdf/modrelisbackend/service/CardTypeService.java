@@ -81,12 +81,22 @@ public class CardTypeService {
             UUID projectUuid,
             UUID cardTypeUuid
     ) {
+        return updateCardType(title, description, projectUuid, cardTypeUuid, false);
+    }
+
+    @Transactional
+    public void autosave(UUID projectUuid, UUID cardTypeUuid, String title, String description) {
+        updateCardType(title, description, projectUuid, cardTypeUuid, true);
+    }
+
+    private CardType updateCardType(String title, String description, UUID projectUuid, UUID cardTypeUuid,
+                                    boolean deferCommit) {
         projectRepository.findById(projectUuid)
                 .orElseThrow(() ->
                         new ApiException(ApiInfo.PROJECT_NOT_FOUND)
                 );
 
-        CardType cardType = cardTypeRepository.findById(cardTypeUuid)
+        CardType cardType = cardTypeRepository.findForUpdateByUuid(cardTypeUuid)
                 .orElseThrow(() ->
                         new ApiException(ApiInfo.CARD_TYPE_NOT_FOUND)
                 );
@@ -97,10 +107,14 @@ public class CardTypeService {
             );
         }
 
-        cardType.setTitle(title);
+        if (title != null) cardType.setTitle(title);
+        if (deferCommit && description == null) {
+            description = fileManager.loadCardTypeJson(projectUuid, cardTypeUuid)
+                    .map(CardTypeJson::description).orElse(null);
+        }
         cardType.updateTimer();
         cardTypeRepository.flush();
-        fileManager.saveCardType(cardType, description);
+        fileManager.saveCardType(cardType, description, deferCommit);
         cardTypeContentCache.invalidate(new CardTypeKey(projectUuid, cardTypeUuid));
         cardType.setFileContent(description);
         return cardType;

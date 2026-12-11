@@ -60,33 +60,43 @@ public final class GitRepositoryManager implements AutoCloseable {
             return;
         }
 
-        var add = git.add();
         var status = git.status();
         var commit = git.commit()
                 .setMessage(message)
                 .setAuthor("Modrelis", "modrelis@localhost")
                 .setCommitter("Modrelis", "modrelis@localhost");
 
-        for (String gitPath : gitPaths) {
-            add.addFilepattern(gitPath);
-            status.addPath(gitPath);
-            commit.setOnly(gitPath);
-        }
+        var files = gitPaths.stream().filter(path -> Files.isRegularFile(directory.resolve(path))).toList();
+        var deletions = gitPaths.stream().filter(path -> Files.notExists(directory.resolve(path))).toList();
+        stage(files, false);
+        stage(deletions, true);
 
-        add.call();
+        for (String gitPath : gitPaths) {
+            status.addPath(gitPath);
+        }
 
         var selectedStatus = status.call();
-        if (selectedStatus.getAdded().isEmpty() && selectedStatus.getChanged().isEmpty()) {
-            return;
-        }
+        var changed = new java.util.HashSet<>(selectedStatus.getAdded());
+        changed.addAll(selectedStatus.getChanged());
+        changed.addAll(selectedStatus.getRemoved());
+        if (changed.isEmpty()) return;
 
+        gitPaths.stream().filter(changed::contains).forEach(commit::setOnly);
         commit.call();
+    }
+
+    private void stage(List<String> paths, boolean update) throws GitAPIException {
+        if (paths.isEmpty()) return;
+        var add = git.add().setUpdate(update);
+        paths.forEach(add::addFilepattern);
+        add.call();
     }
 
     private String toGitPath(Path target) {
         Path absoluteTarget = target.toAbsolutePath().normalize();
 
-        if (!absoluteTarget.startsWith(directory) || !Files.isRegularFile(absoluteTarget)) {
+        if (!absoluteTarget.startsWith(directory) || absoluteTarget.equals(directory)
+                || (!Files.notExists(absoluteTarget) && !Files.isRegularFile(absoluteTarget))) {
             throw new IllegalArgumentException(
                     "Le chemin doit désigner un fichier du dépôt : " + absoluteTarget
             );

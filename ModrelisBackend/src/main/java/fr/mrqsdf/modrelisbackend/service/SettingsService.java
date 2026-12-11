@@ -48,6 +48,12 @@ public class SettingsService {
                 .map(permission -> new PermissionView(permission.getUuid(), permission.getNameKey())).toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<ProjectOption> projects() {
+        return projects.findAll().stream()
+                .map(project -> new ProjectOption(project.getUuid(), project.getName())).toList();
+    }
+
     @Transactional
     public RoleView createRole(RoleInput input) {
         String name = input.name().strip();
@@ -107,11 +113,11 @@ public class SettingsService {
     }
 
     @Transactional
-    public void setGlobalRole(UUID userId, UUID roleId, String signedInEmail) {
+    public void setGlobalRole(UUID userId, UUID roleId, UUID signedInUserId) {
         var user = users.findById(userId).orElseThrow(() -> new ApiException(ApiInfo.USER_NOT_FOUND));
         Role role = roleId == null ? null : requireRole(roleId);
         if ((role != null && !role.isAdminRole())
-                || (user.getMail().equalsIgnoreCase(signedInEmail) && (role == null || !isProtected(role)))) {
+                || (userId.equals(signedInUserId) && (role == null || !isProtected(role)))) {
             throw new ApiException(ApiInfo.INVALID_REQUEST_DATA);
         }
         user.setRole(role);
