@@ -1,4 +1,5 @@
 import { ApiRequestError, type ApiResponse } from "../response.api";
+import { fetchWithSession } from "../session.api";
 
 export interface CardTypeDto {
     title: string;
@@ -41,7 +42,7 @@ export async function getCardTypes(
     projectUuid: string,
     signal?: AbortSignal,
 ): Promise<CardTypeDto[]> {
-    const response = await fetch(
+    const response = await fetchWithSession(
         `/api/projects/${encodeURIComponent(projectUuid)}/card-type`,
         { headers: { Accept: "application/json" }, signal },
     );
@@ -62,7 +63,7 @@ export async function getCards(
         ? path
         : `${path}?${new URLSearchParams({ cardTypeUuid })}`;
 
-    const response = await fetch(url, {
+    const response = await fetchWithSession(url, {
         headers: { Accept: "application/json" },
         signal,
     });
@@ -79,7 +80,7 @@ export async function getCard(
     cardUuid: string,
     signal?: AbortSignal,
 ): Promise<CardDto> {
-    const response = await fetch(
+    const response = await fetchWithSession(
         `/api/projects/${encodeURIComponent(projectUuid)}/cards/${encodeURIComponent(cardUuid)}`,
         { headers: { Accept: "application/json" }, signal },
     );
@@ -96,7 +97,7 @@ export async function getCardType(
     cardTypeUuid: string,
     signal?: AbortSignal,
 ): Promise<CardTypeDto> {
-    const response = await fetch(
+    const response = await fetchWithSession(
         `/api/projects/${encodeURIComponent(projectUuid)}/card-type/${encodeURIComponent(cardTypeUuid)}`,
         { headers: { Accept: "application/json" }, signal },
     );
@@ -123,7 +124,7 @@ function fieldsPath(projectUuid: string, typeUuid: string) {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await fetch(path, {
+    const response = await fetchWithSession(path, {
         ...init,
         headers: {
             Accept: "application/json",

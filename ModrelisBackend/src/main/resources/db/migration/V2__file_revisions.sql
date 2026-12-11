@@ -1,0 +1,11 @@
+ALTER TABLE project
+    ADD COLUMN file_revision VARCHAR(36) NULL,
+    ADD COLUMN row_version BIGINT NOT NULL DEFAULT 0;
+
+ALTER TABLE card_type
+    ADD COLUMN file_revision VARCHAR(36) NULL,
+    ADD COLUMN row_version BIGINT NOT NULL DEFAULT 0;
+
+ALTER TABLE card
+    ADD COLUMN file_revision VARCHAR(36) NULL,
+    ADD COLUMN row_version BIGINT NOT NULL DEFAULT 0;

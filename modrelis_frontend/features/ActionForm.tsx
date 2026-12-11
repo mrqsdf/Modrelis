@@ -29,7 +29,7 @@ export default function ActionForm({ label, action, children, resetOnSuccess = t
     }
 
     return (
-        <form onSubmit={submit}>
+        <form method="post" onSubmit={submit}>
             <fieldset disabled={pending} className="space-y-3">
                 {children}
                 <button className="rounded-md bg-(--primary-a10) px-4 py-2 text-white disabled:opacity-50"

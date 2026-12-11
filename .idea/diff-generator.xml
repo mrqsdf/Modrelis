@@ -3,5 +3,7 @@
   <component name="DiffGenerationConfig">
     <option name="snapshotDb" value="false" />
     <option name="snapshotModelValue" value="ModrelisBackend.main:entityManagerFactory" />
+    <option name="sourceModelValue" value="ModrelisBackend.main:entityManagerFactory" />
+    <option name="targetDbValue" value="12259591-f900-428a-a5fc-d982570be170__modrelis_card" />
   </component>
 </project>

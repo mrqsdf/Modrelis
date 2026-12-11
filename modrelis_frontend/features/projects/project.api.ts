@@ -1,8 +1,9 @@
 import type { ProjectDto } from "./project.types";
 import { ApiRequestError, type ApiResponse } from "../response.api";
+import { fetchWithSession } from "../session.api";
 
 async function mutateProject<T>(path: string, method: "POST" | "DELETE", body?: { name: string } | { description: string }): Promise<T> {
-    const response = await fetch(path, {
+    const response = await fetchWithSession(path, {
         method,
         headers: {
             Accept: "application/json",
@@ -33,7 +34,7 @@ export function deleteProject(projectUuid: string) {
 export async function getProjects(
     signal?: AbortSignal,
 ): Promise<ProjectDto[]> {
-    const response = await fetch("/api/projects", {
+    const response = await fetchWithSession("/api/projects", {
         method: "GET",
         headers: {
             Accept: "application/json",
@@ -54,7 +55,7 @@ export async function getProject(
     projectId: string,
     signal?: AbortSignal,
 ): Promise<ProjectDto> {
-    const response = await fetch(`/api/projects/${projectId}`, {
+    const response = await fetchWithSession(`/api/projects/${projectId}`, {
         method: "GET",
         headers: {
             Accept: "application/json",

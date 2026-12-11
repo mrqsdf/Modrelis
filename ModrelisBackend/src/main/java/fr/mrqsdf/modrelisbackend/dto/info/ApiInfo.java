@@ -56,7 +56,31 @@ public enum ApiInfo {
 
     FILE_NOT_FOUND("FILE_NOT_FOUND", "Le fichier demandé n'existe pas", HttpStatus.NOT_FOUND),
 
-    CARD_TYPE_UPDATED("CARD_TYPE_UPDATED", "Le type de carte a bien été mis à jour", HttpStatus.OK);
+    CARD_TYPE_UPDATED("CARD_TYPE_UPDATED", "Le type de carte a bien été mis à jour", HttpStatus.OK),
+
+    USER_CREATED("USER_CREATED", "L'utilisateur a bien été créé", HttpStatus.CREATED),
+
+    USER_DELETED("USER_DELETED", "L'utilisateur a bien été supprimé", HttpStatus.OK),
+
+    USER_UPDATED("USER_UPDATED", "L'utilisateur a bien été mis à jour", HttpStatus.OK),
+
+    USER_PASSWORD_RESET("USER_PASSWORD_RESET", "Le mot de passe de l'utilisateur a bien été réinitialisé", HttpStatus.OK),
+
+    USER_NOT_FOUND("USER_NOT_FOUND", "L'utilisateur demandé n'existe pas", HttpStatus.NOT_FOUND),
+
+    USER_ALREADY_EXISTS("USER_ALREADY_EXISTS", "Un utilisateur avec cet email ou ce nom d'utilisateur existe déjà", HttpStatus.CONFLICT),
+
+    USER_UPDATE_ERROR("USER_UPDATE_ERROR", "Une erreur est survenue lors de la mise à jour de l'utilisateur", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    USER_RESET_PASSWORD_ERROR("USER_RESET_PASSWORD_ERROR", "Une erreur est survenue lors de la réinitialisation du mot de passe", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    LOGGED("LOGGED", "L'utilisateur est connecté", HttpStatus.OK),
+
+    LOGGED_OUT("LOGGED_OUT", "L'utilisateur est déconnecté", HttpStatus.OK),
+
+    BAD_CREDENTIALS("BAD_CREDENTIALS", "Identifiants invalides", HttpStatus.UNAUTHORIZED),
+
+    ROLE_NOT_FOUND("ROLE_NOT_FOUND", "Le rôle demandé n'existe pas", HttpStatus.NOT_FOUND);
 
 
     private final String code;
