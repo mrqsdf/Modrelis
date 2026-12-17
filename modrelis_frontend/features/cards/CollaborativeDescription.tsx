@@ -5,13 +5,16 @@ import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import * as Y from "yjs";
+import { ProjectMarkdownPreview } from "../markdown/ProjectMarkdownPreview";
+import { referenceCompletion } from "../markdown/referenceCompletion";
+import { useProjectPages } from "../pages/ProjectPages";
 
 type Props = {
     projectUuid: string;
     kind: "projects" | "card-types" | "cards" | "pages";
     entityUuid?: string;
     label: string;
-    initialDescription?: string;
+    initialDescription?: string | null;
     onTitleChanged?: (title: string) => void;
     onFieldsChanged?: (signal: AbortSignal) => Promise<void>;
     children?: (document: DocumentControls) => ReactNode;
@@ -29,7 +32,16 @@ const descriptionStyle = EditorView.theme({
     ".cm-scroller": { fontFamily: "inherit", lineHeight: "inherit" },
     ".cm-content": { minHeight: "8rem", padding: "1rem 0", caretColor: "currentColor" },
     ".cm-line": { padding: "0 1rem" },
-});
+    ".cm-tooltip.cm-tooltip-autocomplete": {
+        backgroundColor: "var(--tonal-a10)",
+        borderColor: "var(--tonal-a40)",
+        borderRadius: "0.5rem",
+    },
+    ".cm-tooltip-autocomplete > ul": { fontFamily: "inherit" },
+    ".cm-tooltip-autocomplete ul li[aria-selected]": {
+        backgroundColor: "var(--primary-a30)",
+    },
+}, { dark: true });
 
 export function CollaborativeDescription({
     projectUuid, kind, entityUuid, label, initialDescription, onTitleChanged, onFieldsChanged, children,
@@ -38,10 +50,19 @@ export function CollaborativeDescription({
     const [status, setStatus] = useState("Connexion…");
     const [canEdit, setCanEdit] = useState(false);
     const [ready, setReady] = useState(false);
+    const editorView = useRef<EditorView | null>(null);
+    const [editing, setEditing] = useState(false);
+    const [previewSource, setPreviewSource] = useState("");
+    const workspace = useProjectPages();
+
+    const showSource = editing && canEdit;
     const [values, setValues] = useState<ReadonlyMap<string, string>>(() => new Map());
     const [setValue, setValueWriter] = useState<DocumentControls["setValue"]>(() => () => {});
     const refreshFields = useEffectEvent((signal: AbortSignal) => onFieldsChanged?.(signal));
     const changeTitle = useEffectEvent((title: string) => onTitleChanged?.(title));
+    const getReferencePages = useEffectEvent(() =>
+        workspace?.projectUuid === projectUuid ? workspace.index?.pages ?? [] : [],
+    );
 
     useEffect(() => {
         const parent = container.current;
@@ -53,9 +74,15 @@ export function CollaborativeDescription({
             + (entityUuid ? `/${encodeURIComponent(entityUuid)}` : "");
         const socket = new WebSocket(`${base}${endpoint}`);
         socket.binaryType = "arraybuffer";
+        const completionRequests = new AbortController();
 
         const doc = new Y.Doc();
         const text = doc.getText("description");
+        function syncPreview() {
+            setPreviewSource(text.toString());
+        }
+
+        text.observe(syncPreview);
         const map = kind === "projects" ? null : doc.getMap<string>("values");
         const remote = {};
         const editMode = new Compartment();
@@ -108,6 +135,7 @@ export function CollaborativeDescription({
 
             Y.applyUpdate(doc, new Uint8Array(event.data), remote);
             if (view) return;
+            syncPreview();
 
             view = new EditorView({
                 parent,
@@ -119,10 +147,12 @@ export function CollaborativeDescription({
                         descriptionStyle,
                         editMode.of(EditorState.readOnly.of(!writable)),
                         yCollab(text, null),
+                        referenceCompletion(projectUuid, () => getReferencePages(), completionRequests.signal),
                         keymap.of(yUndoManagerKeymap),
                     ],
                 }),
             });
+            editorView.current = view;
             setValueWriter(() => (key: string, value: string) => {
                 if (writable && socket.readyState === WebSocket.OPEN && map?.get(key) !== value) {
                     map?.set(key, value);
@@ -148,24 +178,61 @@ export function CollaborativeDescription({
         return () => {
             active = false;
             fieldsRequest?.abort();
+            completionRequests.abort();
             socket.onmessage = null;
             socket.close();
             doc.off("update", sendUpdate);
             view?.destroy();
+            text.unobserve(syncPreview);
+            editorView.current = null;
             doc.destroy();
         };
     }, [projectUuid, kind, entityUuid, label]);
+
+    useEffect(() => {
+        if (showSource) {
+            editorView.current?.requestMeasure();
+            editorView.current?.focus();
+        }
+    }, [showSource]);
 
     return (
         <div className="space-y-4">
             {children?.({values, writable: canEdit, setValue})}
             <section className="space-y-2" aria-label={label}>
                 <p>{label}</p>
-                {!ready && initialDescription !== undefined && (
-                    <p className="min-h-32 rounded-[10px] bg-(--tonal-a10) p-4 wrap-break-word whitespace-pre-wrap">{initialDescription}</p>
-                )}
-                <div ref={container} hidden={!ready && initialDescription !== undefined}
-                     className="min-h-32 w-full resize-y overflow-auto rounded-[10px] bg-(--tonal-a10) text-zinc-100 focus-within:ring-1 focus-within:ring-current"/>
+
+                <div
+                    ref={container}
+                    hidden={!showSource}
+                    onBlur={event => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) setEditing(false);
+                    }}
+                    className="min-h-32 w-full resize-y overflow-auto rounded-[10px] bg-(--tonal-a10)
+                   text-zinc-100 focus-within:ring-1 focus-within:ring-current"
+                />
+
+                <div
+                    hidden={showSource}
+                    tabIndex={canEdit ? 0 : undefined}
+                    role="group"
+                    aria-label={canEdit ? `${label} — Entrée pour modifier` : undefined}
+                    className={`min-h-32 rounded-[10px] bg-(--tonal-a10) p-4 ${canEdit ? "cursor-text" : ""}`}
+                    onClick={event => {
+                        if (canEdit && event.target instanceof Element && !event.target.closest("a")) {
+                            setEditing(true);
+                        }
+                    }}
+                    onKeyDown={event => {
+                        if (canEdit && event.target === event.currentTarget && event.key === "Enter") {
+                            event.preventDefault();
+                            setEditing(true);
+                        }
+                    }}
+                >
+                    <ProjectMarkdownPreview source={ready ? previewSource : initialDescription ?? ""}/>
+                </div>
+
                 <p className="text-sm text-zinc-400" role="status">{status}</p>
             </section>
         </div>

@@ -10,7 +10,6 @@ import {ProjectSkeleton} from "../projects/Project";
 import {NewPageForm} from "./PageNavigation";
 import {deletePage, movePage, type PageDto} from "./pages.api";
 import {pageHref, useProjectPages, uuidFromSlug} from "./ProjectPages";
-
 export default function PageScreen() {
     const workspace = useProjectPages();
     const {pageSlug} = useParams<{pageSlug: string}>();

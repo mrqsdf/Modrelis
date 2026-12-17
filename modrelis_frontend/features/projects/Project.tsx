@@ -84,7 +84,7 @@ function Project() {
                 Créé le {new Date(project.createdAt).toLocaleDateString("fr-FR")}
             </p>
             <CollaborativeDescription key={project.uuid} kind="projects" projectUuid={project.uuid}
-                                      label="Description du projet"/>
+                                      label="Description du projet" initialDescription={project.description}/>
         </div>
     );
 }

@@ -47,6 +47,7 @@ class UserController {
         return ResponseEntity.ok().body(ApiResponse.of(ApiInfo.USER_PASSWORD_RESET));
     }
 
+    //todo change to get
     @PostMapping("/search")
     public ResponseEntity<List<UserDTO>> searchUsers(@RequestParam(required = false) String email,
                                                      @RequestParam(required = false) String username) {

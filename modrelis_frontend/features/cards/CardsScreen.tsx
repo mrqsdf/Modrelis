@@ -333,7 +333,7 @@ function TypeDetails({projectUuid, base, uuid, type, fields, cards}: ItemScope &
                     setCards(items => [...items, card]);
                 }}/>}>
             <CollaborativeDescription kind="card-types" projectUuid={projectUuid} entityUuid={uuid}
-                                      label="Description du type de carte"
+                                      label="Description du type de carte" initialDescription={type.description}
                                       onTitleChanged={title => {
                                           setTitle(title);
                                           update({...type, title});
@@ -421,7 +421,7 @@ function CardScreen({projectUuid, base, uuid}: ItemScope) {
                     {deleting ? "Suppression…" : "Supprimer la carte"}
                 </button>}>
             <CollaborativeDescription kind="cards" projectUuid={projectUuid} entityUuid={uuid}
-                                      label="Description" onTitleChanged={setTitle}
+                                      label="Description" initialDescription={card.description} onTitleChanged={setTitle}
                                       onFieldsChanged={async signal => {
                                           const updated = await getCardFields(projectUuid, type.uuid, signal);
                                           const options = updated.some(field => field.fieldType === "CARD")
