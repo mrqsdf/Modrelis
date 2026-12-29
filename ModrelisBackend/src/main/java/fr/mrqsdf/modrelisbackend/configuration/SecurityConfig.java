@@ -27,6 +27,12 @@ import java.util.stream.Stream;
 
 @Configuration
 public class SecurityConfig {
+    private static final String[] FRONTEND_PATHS = {
+            "/", "/index.html", "/index.txt", "/{segment:__next\\..*}/**",
+            "/login", "/login/**", "/settings", "/settings/**",
+            "/project-{slug}", "/project-{slug}/**", "/_next/**", "/favicon.ico",
+            "/file.svg", "/globe.svg", "/next.svg", "/vercel.svg", "/window.svg"
+    };
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -85,6 +91,8 @@ public class SecurityConfig {
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, FRONTEND_PATHS).permitAll()
+                        .requestMatchers(HttpMethod.HEAD, FRONTEND_PATHS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/logging/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/logging/login").permitAll()
                         .requestMatchers("/api/settings/**").hasRole("ADMIN")

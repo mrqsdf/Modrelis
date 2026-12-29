@@ -4,4 +4,5 @@ export interface ProjectDto {
     description: string | null;
     createdAt: string;
     updatedAt: string;
+    memberCount?: number;
 }

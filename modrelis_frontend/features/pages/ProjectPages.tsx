@@ -1,7 +1,7 @@
 "use client";
 
 import {createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode} from "react";
-import {useParams} from "next/navigation";
+import { useWorkspaceParams } from "@/features/workspace/useWorkspaceParams";
 import {getPages, type PageDto} from "./pages.api";
 import {ApiRequestError} from "../response.api";
 
@@ -20,6 +20,7 @@ type PagesContext = {
     index?: PageIndex;
     save: (page: PageDto) => void;
     rename: (uuid: string, title: string) => void;
+    updateDescription: (uuid: string, description: string) => void;
     reparent: (uuid: string, parentUuid: string | null) => void;
     remove: (uuid: string) => void;
     reload: () => void;
@@ -28,7 +29,7 @@ type PagesContext = {
 const ProjectPagesContext = createContext<PagesContext | null>(null);
 
 export function ProjectPagesProvider({children}: {children: ReactNode}) {
-    const {projectSlug} = useParams<{projectSlug?: string}>();
+    const {projectSlug} = useWorkspaceParams<{projectSlug?: string}>();
     const projectUuid = uuidFromSlug(projectSlug) ?? "";
     const [index, setIndex] = useState<PageIndex>();
     const [attempt, setAttempt] = useState(0);
@@ -50,8 +51,11 @@ export function ProjectPagesProvider({children}: {children: ReactNode}) {
     }, [projectUuid, attempt]);
 
     const change = useCallback((update: (pages: PageDto[]) => PageDto[]) => {
-        setIndex(current => current?.projectUuid === projectUuid && current.pages
-            ? {...current, pages: update(current.pages)} : current);
+        setIndex(current => {
+            if (current?.projectUuid !== projectUuid || !current.pages) return current;
+            const pages = update(current.pages);
+            return pages === current.pages ? current : {...current, pages};
+        });
     }, [projectUuid]);
 
     const value = useMemo<PagesContext | null>(() => projectSlug && projectUuid ? {
@@ -63,6 +67,10 @@ export function ProjectPagesProvider({children}: {children: ReactNode}) {
             : [...pages, page]),
         rename: (uuid, title) => change(pages => pages.map(page => page.uuid === uuid && page.title !== title
             ? {...page, title} : page)),
+        updateDescription: (uuid, description) => change(pages => {
+            if (!pages.some(page => page.uuid === uuid && page.description !== description)) return pages;
+            return pages.map(page => page.uuid === uuid ? {...page, description} : page);
+        }),
         reparent: (uuid, parentUuid) => change(pages => pages.map(page => page.uuid === uuid
             ? {...page, parentUuid} : page)),
         remove: uuid => change(pages => pages.filter(page => page.uuid !== uuid)),

@@ -1,68 +1,67 @@
 "use client";
 
-import Link from "next/link";
-import {useParams, useRouter} from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useWorkspaceParams } from "@/features/workspace/useWorkspaceParams";
 import {useId, useState} from "react";
 import ActionForm from "../ActionForm";
 import {useApiFeedback} from "../ApiFeedback";
 import {createPage, type PageDto} from "./pages.api";
 import {pageHref, useProjectPages, uuidFromSlug} from "./ProjectPages";
-
-export function ProjectMobileNavigation() {
-    const workspace = useProjectPages();
-    if (!workspace) return null;
-
-    return (
-        <div className="space-y-3 rounded-[10px] border border-white/15 p-3 lg:hidden">
-            <Link href={`${workspace.projectHref}/c`}
-                  className="block rounded-[10px] bg-(--tonal-a10) px-4 py-2.5 text-sm hover:bg-(--tonal-a20)">
-                Liste des fiches
-            </Link>
-            <PageNavigation/>
-        </div>
-    );
-}
+import Icon from "../ui/Icon";
+import ContextLink from "../ui/ContextLink";
+import Modal from "../ui/Modal";
 
 export function NewPageForm({parentUuid = null}: {parentUuid?: string | null}) {
-    const workspace = useProjectPages();
-    const {confirm} = useApiFeedback();
-    const router = useRouter();
     const formId = useId();
     const [active, setActive] = useState(false);
-    if (!workspace) return null;
 
     return (
         <div className="space-y-2">
             <button type="button" aria-expanded={active} aria-controls={active ? formId : undefined}
-                    className="rounded-md px-2 py-1 text-sm text-zinc-300 hover:bg-(--tonal-a20)"
+                    className={parentUuid ? "rounded-md px-2 py-1 text-sm text-zinc-300 hover:bg-(--tonal-a20)"
+                        : "workspace-nav workspace-page-link"}
                     onClick={() => setActive(value => !value)}>
+                {!parentUuid && <Icon name="plus" />}
                 {active ? "Annuler" : parentUuid ? "Nouvelle sous-page" : "Nouvelle page"}
             </button>
             {active && (
-                <div id={formId} className="rounded-[10px] bg-(--tonal-a10) p-2">
-                    <ActionForm label="Créer" action={async form => {
-                        const title = String(form.get("title")).trim();
-                        if (!title) throw new Error("Saisis un titre.");
-                        const page = await confirm(createPage(workspace.projectUuid, title, parentUuid));
-                        workspace.save(page);
-                        setActive(false);
-                        router.push(pageHref(workspace.projectHref, page));
-                    }}>
-                        <label className="block space-y-1">
-                            <span className="text-sm">Titre</span>
-                            <input name="title" type="text" required maxLength={255}
-                                   className="w-full rounded-md bg-(--tonal-a0) px-3 py-2 text-sm"/>
-                        </label>
-                    </ActionForm>
+                <div id={formId} className={parentUuid ? "rounded-[10px] bg-(--tonal-a10) p-2" : "surface"}>
+                    <PageCreationForm parentUuid={parentUuid} onCreated={() => setActive(false)} />
                 </div>
             )}
         </div>
     );
 }
 
+export function PageCreationForm({ parentUuid, onCreated }: {
+    parentUuid: string | null;
+    onCreated: () => void;
+}) {
+    const workspace = useProjectPages();
+    const {confirm} = useApiFeedback();
+    const router = useRouter();
+    if (!workspace) return null;
+
+    return (
+        <ActionForm label="Créer" submitClassName="btn btn--primary" action={async form => {
+            const title = String(form.get("title")).trim();
+            if (!title) throw new Error("Saisis un titre.");
+            const page = await confirm(createPage(workspace.projectUuid, title, parentUuid));
+            workspace.save(page);
+            onCreated();
+            router.push(pageHref(workspace.projectHref, page));
+        }}>
+            <label className="block space-y-1">
+                <span className="text-sm">Titre</span>
+                <input name="title" type="text" required maxLength={255} className="workspace-input" />
+            </label>
+        </ActionForm>
+    );
+}
+
 export function PageNavigation() {
     const workspace = useProjectPages();
-    const {pageSlug} = useParams<{pageSlug?: string}>();
+    const {pageSlug} = useWorkspaceParams<{pageSlug?: string}>();
     const activePage = uuidFromSlug(pageSlug);
     const label = useId();
     if (!workspace || workspace.index?.unavailable) return null;
@@ -89,7 +88,7 @@ export function PageNavigation() {
 
     return (
         <section aria-labelledby={label} className="space-y-2">
-            <h2 id={label} className="px-2 pt-1 text-sm font-medium text-zinc-300">Pages</h2>
+            <h2 id={label} className="workspace-section">Pages</h2>
             {workspace.index?.error ? (
                 <div className="space-y-1 px-2 text-sm">
                     <p role="alert" className="text-red-300">{workspace.index.error}</p>
@@ -132,6 +131,7 @@ function PageBranch({page, ...props}: BranchesProps & {page: PageDto}) {
     const group = useId();
     const hasChildren = props.byParent.has(page.uuid);
     const [choice, setChoice] = useState<{activePage: string | null; open: boolean}>();
+    const [creating, setCreating] = useState(false);
     const open = choice && choice.activePage === props.activePage ? choice.open
         : props.ancestors.has(page.uuid) || (choice?.open ?? false);
 
@@ -143,15 +143,27 @@ function PageBranch({page, ...props}: BranchesProps & {page: PageDto}) {
                             aria-label={`Sous-pages de ${page.title}`}
                             className="grid size-8 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-(--tonal-a20)"
                             onClick={() => setChoice({activePage: props.activePage, open: !open})}>
-                        <span aria-hidden="true" className={open ? "rotate-90" : undefined}>›</span>
+                        <span aria-hidden="true" className={open ? "rotate-90" : undefined}><Icon name="chevron" /></span>
                     </button>
                 )}
-                <Link href={pageHref(props.projectHref, page)}
+                <ContextLink href={pageHref(props.projectHref, page)}
                       aria-current={page.uuid === props.activePage ? "page" : undefined}
-                      className="min-w-0 flex-1 wrap-break-word rounded-md px-2 py-1.5 text-sm hover:bg-(--tonal-a10) aria-[current=page]:bg-(--tonal-a20)">
+                      className="workspace-nav workspace-page-link"
+                      menuLabel={`Menu de la page ${page.title}`}
+                      actions={close => <button type="button" className="workspace-nav" onClick={() => {
+                          close();
+                          setCreating(true);
+                      }}><Icon name="plus" /> Nouvelle sous-page</button>}>
+                    <Icon name="file" />
                     {page.title}
-                </Link>
+                </ContextLink>
             </div>
+            {creating && (
+                <Modal title="Nouvelle sous-page" dismiss={() => setCreating(false)}>
+                    <PageCreationForm parentUuid={page.uuid} onCreated={() => setCreating(false)} />
+                    <button type="button" className="btn btn--secondary mt-3" onClick={() => setCreating(false)}>Annuler</button>
+                </Modal>
+            )}
             {hasChildren && open && (
                 <div id={group} className="mt-1">
                     <PageBranches {...props} parentUuid={page.uuid}/>

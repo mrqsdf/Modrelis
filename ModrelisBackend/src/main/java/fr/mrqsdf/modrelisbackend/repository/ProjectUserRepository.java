@@ -12,6 +12,8 @@ public interface ProjectUserRepository extends JpaRepository<ProjectUser, Projec
     @EntityGraph(attributePaths = {"user", "role"})
     List<ProjectUser> findAllByProject_UuidOrderByUser_Username(UUID projectUuid);
 
+    long countByProject_Uuid(UUID projectUuid);
+
     boolean existsByProject_UuidAndUser_UuidAndRole_AdminRoleFalseAndRole_Permissions_NameKey(
             UUID projectUuid, UUID userUuid, String permission);
 }

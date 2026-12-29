@@ -158,6 +158,21 @@ export async function createCard(projectUuid: string, cardTypeUUID: string, titl
     return result;
 }
 
+export function moveCard(projectUuid: string, uuid: string, newCardTypeUuid: string) {
+    const query = new URLSearchParams({ newCardTypeUuid });
+    return request<ApiResponse<CardDto>>(
+        `/api/projects/${encodeURIComponent(projectUuid)}/cards/${encodeURIComponent(uuid)}/move?${query}`,
+        { method: "POST" },
+    );
+}
+
+export function deleteCardType(projectUuid: string, uuid: string) {
+    return request<void>(
+        `/api/projects/${encodeURIComponent(projectUuid)}/card-type/${encodeURIComponent(uuid)}`,
+        { method: "DELETE" },
+    );
+}
+
 export function updateCardType(projectUuid: string, uuid: string, input: CardTypeUpdate) {
     return request<ApiResponse<CardTypeDto>>(
         `/api/projects/${encodeURIComponent(projectUuid)}/card-type/${encodeURIComponent(uuid)}`,

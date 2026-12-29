@@ -1,0 +1,129 @@
+.workspace {
+    min-height: calc(100% - var(--topbar-height));
+    background: var(--bg);
+    color: var(--text);
+    font: var(--font-size-base)/var(--line-height) var(--font-sans);
+}
+
+.typeNavigation {
+    display: none;
+    background: var(--side);
+    border-inline-end: 1px solid var(--line);
+    padding: var(--space-4) var(--space-2);
+}
+
+.typeNavigationTitle {
+    margin: var(--space-2) 10px;
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-weight: 650;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.screen {
+    width: min(100%, var(--document-width));
+    margin-inline: auto;
+    padding: clamp(24px, 4vw, 48px) clamp(16px, 4vw, 36px) 60px;
+}
+
+.back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+}
+
+.back:hover {
+    color: var(--accent);
+}
+
+.heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--line);
+}
+
+.heading h1 {
+    font-size: clamp(26px, 4vw, var(--font-size-title));
+    line-height: 1.15;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.heading svg,
+.tile svg {
+    color: var(--accent);
+}
+
+.sectionTitle {
+    font-size: var(--font-size-md);
+    font-weight: 650;
+}
+
+.divider {
+    border-top: 1px solid var(--line);
+}
+
+.tile {
+    display: flex;
+    height: 100%;
+    min-width: 0;
+    flex-direction: column;
+    align-items: start;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+    overflow-wrap: anywhere;
+}
+
+.tile:hover {
+    border-color: var(--accent);
+}
+
+.tileTitle {
+    font-size: var(--font-size-md);
+    font-weight: 650;
+}
+
+.badge {
+    display: inline-block;
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-xs);
+    background: var(--soft);
+    color: var(--accent);
+    font-size: var(--font-size-sm);
+}
+
+.filter {
+    max-width: 24rem;
+}
+
+.fieldRow {
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+}
+
+.muted {
+    color: var(--muted);
+}
+
+@media (min-width: 1024px) {
+    .workspace {
+        display: grid;
+        grid-template-columns: minmax(140px, 188px) minmax(0, 1fr);
+    }
+
+    .typeNavigation {
+        display: block;
+    }
+}

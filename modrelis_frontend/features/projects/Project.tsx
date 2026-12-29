@@ -1,10 +1,12 @@
 "use client";
 
-import {useParams} from "next/navigation";
+import { useWorkspaceParams } from "@/features/workspace/useWorkspaceParams";
 import {useEffect, useState} from "react";
 import type {ProjectDto} from "@/features/projects/project.types";
 import {getProject} from "@/features/projects/project.api";
 import {CollaborativeDescription} from "@/features/cards/CollaborativeDescription";
+import DocumentHeader from "../markdown/DocumentHeader";
+import ProjectQuickLinks from "./ProjectQuickLinks";
 
 export function ProjectSkeleton() {
     return (
@@ -18,7 +20,7 @@ export function ProjectSkeleton() {
 
 function Project() {
 
-    const { projectSlug } = useParams<{ projectSlug: string }>();
+    const { projectSlug } = useWorkspaceParams<{ projectSlug: string }>();
     const [project, setProject] = useState<ProjectDto | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string>();
@@ -76,14 +78,14 @@ function Project() {
     }
 
     return (
-        <div className="space-y-2.5">
-            <h1 className="w-fit max-w-full rounded-[5px] bg-(--tonal-a10) p-2.5 text-2xl wrap-break-word">
+        <div key={project.uuid} className="space-y-6">
+            <DocumentHeader kind="project" createdAt={project.createdAt} updatedAt={project.updatedAt}
+                            memberCount={project.memberCount}>
                 {project.name}
-            </h1>
-            <p className="rounded-[10px] bg-(--tonal-a10) p-4 text-zinc-300">
-                Créé le {new Date(project.createdAt).toLocaleDateString("fr-FR")}
-            </p>
-            <CollaborativeDescription key={project.uuid} kind="projects" projectUuid={project.uuid}
+            </DocumentHeader>
+            <ProjectQuickLinks projectUuid={project.uuid}
+                               projectHref={`/${encodeURIComponent(projectSlug)}`} />
+            <CollaborativeDescription kind="projects" projectUuid={project.uuid}
                                       label="Description du projet" initialDescription={project.description}/>
         </div>
     );

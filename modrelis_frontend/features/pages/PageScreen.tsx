@@ -1,18 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import {useParams, useRouter} from "next/navigation";
-import {useId, useState} from "react";
+import { useRouter } from "next/navigation";
+import { useWorkspaceParams } from "@/features/workspace/useWorkspaceParams";
+import {useEffect, useId, useState} from "react";
 import ActionForm from "../ActionForm";
 import {useApiFeedback} from "../ApiFeedback";
 import {CollaborativeDescription, CollaborativeTitle} from "../cards/CollaborativeDescription";
+import styles from "../markdown/Document.module.css";
+import DocumentHeader from "../markdown/DocumentHeader";
 import {ProjectSkeleton} from "../projects/Project";
-import {NewPageForm} from "./PageNavigation";
+import {getProject} from "../projects/project.api";
+import {PageCreationForm} from "./PageNavigation";
+import ContextMenu, { useContextMenu } from "../ui/ContextMenu";
+import { CopyLinkAction } from "../ui/ContextLink";
+import Icon from "../ui/Icon";
+import Modal from "../ui/Modal";
 import {deletePage, movePage, type PageDto} from "./pages.api";
 import {pageHref, useProjectPages, uuidFromSlug} from "./ProjectPages";
 export default function PageScreen() {
     const workspace = useProjectPages();
-    const {pageSlug} = useParams<{pageSlug: string}>();
+    const {pageSlug} = useWorkspaceParams<{pageSlug: string}>();
     const pageUuid = uuidFromSlug(pageSlug);
     if (!pageUuid) return <p role="alert">Page introuvable dans ce projet.</p>;
     const page = workspace?.index?.pages?.find(item => item.uuid === pageUuid);
@@ -42,30 +50,50 @@ function SelectedPageStatus() {
 
 function PageContent({page}: {page: PageDto}) {
     const workspace = useProjectPages();
+    const titleId = useId();
+    const [memberCount, setMemberCount] = useState<number>();
+    const menu = useContextMenu();
+
+    useEffect(() => {
+        const controller = new AbortController();
+        void getProject(page.projectUuid, controller.signal).then(project => {
+            if (!controller.signal.aborted) setMemberCount(project.memberCount);
+        }).catch(() => {
+            // Project metadata may be unavailable to a user who can read pages.
+        });
+        return () => controller.abort();
+    }, [page.projectUuid]);
+
     if (!workspace) return null;
     const parent = workspace.index?.pages?.find(item => item.uuid === page.parentUuid);
 
     return (
-        <section className="space-y-4">
+        <section className="relative space-y-4" onContextMenu={event => {
+            if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("dialog"))) return;
+            event.preventDefault();
+            const {left, top} = event.currentTarget.getBoundingClientRect();
+            menu.open(event.clientX || left, event.clientY || top);
+        }}>
             <Link href={parent ? pageHref(workspace.projectHref, parent) : workspace.projectHref}
-                  className="inline-flex items-center gap-2 text-sm text-zinc-300 hover:underline">
+                  className={`${styles.meta} inline-flex items-center gap-2 pe-10 hover:underline`}>
                 <span aria-hidden="true">←</span> {parent ? "Page parente" : "Projet"}
             </Link>
             <CollaborativeDescription kind="pages" projectUuid={workspace.projectUuid} entityUuid={page.uuid}
                                       label="Description" initialDescription={page.description}
+                                      onDescriptionSaved={description => workspace.updateDescription(page.uuid, description)}
                                       onTitleChanged={title => workspace.rename(page.uuid, title)}>
                 {({values, writable, setValue}) => (
                     <>
-                        <h1 className="text-2xl">
+                        <DocumentHeader kind="page" updatedAt={page.updatedAt} memberCount={memberCount}>
                             {writable ? (
-                                <CollaborativeTitle value={values.get("title") ?? page.title}
+                                <CollaborativeTitle id={titleId} value={values.get("title") ?? page.title}
                                                     setValue={value => setValue("title", value)}
                                                     label="Titre de la page" hideLabel
                                                     maxLength={255} disabled={false}
-                                                    className="w-full rounded-[10px] bg-(--tonal-a10) px-4 py-2.5"/>
-                            ) : <span className="inline-block max-w-full wrap-break-word rounded-[10px] bg-(--tonal-a10) px-4 py-2.5">{page.title}</span>}
-                        </h1>
-                        <PageActions page={page} canMove={writable}/>
+                                                    className={styles.titleInput}/>
+                            ) : page.title}
+                        </DocumentHeader>
+                        <PageActions page={page} canMove={writable} menu={menu} titleId={titleId}/>
                     </>
                 )}
             </CollaborativeDescription>
@@ -73,11 +101,17 @@ function PageContent({page}: {page: PageDto}) {
     );
 }
 
-function PageActions({page, canMove}: {page: PageDto; canMove: boolean}) {
+function PageActions({page, canMove, menu, titleId}: {
+    page: PageDto;
+    canMove: boolean;
+    menu: ReturnType<typeof useContextMenu>;
+    titleId: string;
+}) {
     const workspace = useProjectPages();
     const {confirm, fail} = useApiFeedback();
     const router = useRouter();
     const [deleting, setDeleting] = useState(false);
+    const [dialog, setDialog] = useState<"create" | "move">();
     const parentSelect = useId();
     if (!workspace?.index?.pages) return null;
 
@@ -112,37 +146,61 @@ function PageActions({page, canMove}: {page: PageDto; canMove: boolean}) {
     }
 
     return (
-        <details className="space-y-3">
-            <summary className="w-fit cursor-pointer rounded-md bg-(--tonal-a10) px-3 py-1.5 text-sm hover:bg-(--tonal-a20)">
-                Actions de la page
-            </summary>
-            <div className="space-y-3 border-s border-white/15 ps-3">
-                <NewPageForm parentUuid={page.uuid}/>
-                {canMove && (
-                    <ActionForm key={page.parentUuid ?? "root"} label="Déplacer" resetOnSuccess={false}
+        <div className="absolute end-0 top-0">
+            <ContextMenu menu={menu} label="Menu de la page">
+                <CopyLinkAction href={pageHref(workspace.projectHref, page)} onSelect={menu.close} />
+                {canMove && <button type="button" className="workspace-nav" onClick={() => {
+                    menu.close();
+                    const input = document.getElementById(titleId);
+                    if (input instanceof HTMLInputElement) {
+                        input.focus();
+                        input.select();
+                    }
+                }}><Icon name="edit" /> Renommer la page</button>}
+                <button type="button" className="workspace-nav" onClick={() => {
+                    menu.close();
+                    setDialog("create");
+                }}><Icon name="plus" /> Nouvelle sous-page</button>
+                {canMove && <button type="button" className="workspace-nav" onClick={() => {
+                    menu.close();
+                    setDialog("move");
+                }}><Icon name="folder" /> Déplacer la page</button>}
+                <button type="button" disabled={hasChildren || deleting}
+                        title={hasChildren ? "Déplacez les sous-pages avant de supprimer cette page." : undefined}
+                        className="workspace-nav text-(--danger)" onClick={() => {
+                    menu.close();
+                    void remove();
+                }}><Icon name="trash" /> {deleting ? "Suppression…" : "Supprimer la page"}</button>
+            </ContextMenu>
+            {dialog === "create" && (
+                <Modal title="Nouvelle sous-page" dismiss={() => setDialog(undefined)}>
+                    <PageCreationForm parentUuid={page.uuid} onCreated={() => setDialog(undefined)} />
+                    <button type="button" className="btn btn--secondary mt-3" onClick={() => setDialog(undefined)}>Annuler</button>
+                </Modal>
+            )}
+            {dialog === "move" && (
+                <Modal title="Déplacer la page" dismiss={() => setDialog(undefined)}>
+                    <ActionForm label="Déplacer" submitClassName="btn btn--primary" resetOnSuccess={false}
                                 action={async form => {
                                     const parentUuid = String(form.get("parentUuid") ?? "") || null;
-                                    if (parentUuid === page.parentUuid) return;
-                                    const moved = await confirm(movePage(workspace.projectUuid, page.uuid, parentUuid));
-                                    workspace.reparent(moved.uuid, moved.parentUuid);
+                                    if (parentUuid !== page.parentUuid) {
+                                        const moved = await confirm(movePage(workspace.projectUuid, page.uuid, parentUuid));
+                                        workspace.reparent(moved.uuid, moved.parentUuid);
+                                    }
+                                    setDialog(undefined);
                                 }}>
                         <div className="space-y-1">
                             <label htmlFor={parentSelect} className="block text-sm">Page parente</label>
                             <select id={parentSelect} name="parentUuid" defaultValue={page.parentUuid ?? ""}
-                                    className="block w-full max-w-md rounded-md bg-(--tonal-a10) px-3 py-2">
+                                    className="workspace-input block max-w-md">
                                 <option value="">Racine du projet</option>
                                 {possibleParents.map(item => <option key={item.uuid} value={item.uuid}>{item.label}</option>)}
                             </select>
                         </div>
                     </ActionForm>
-                )}
-                {hasChildren ? <p className="text-sm text-zinc-400">Déplace les sous-pages pour pouvoir supprimer cette page.</p> : (
-                    <button type="button" disabled={deleting} onClick={() => void remove()}
-                            className="rounded-md bg-(--danger-a0) px-3 py-2 text-sm text-red-200 hover:bg-(--danger-a10) disabled:opacity-50">
-                        {deleting ? "Suppression…" : "Supprimer la page"}
-                    </button>
-                )}
-            </div>
-        </details>
+                    <button type="button" className="btn btn--secondary mt-3" onClick={() => setDialog(undefined)}>Annuler</button>
+                </Modal>
+            )}
+        </div>
     );
 }

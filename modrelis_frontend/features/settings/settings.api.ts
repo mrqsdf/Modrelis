@@ -38,6 +38,8 @@ export const createUser = (body: UserInput & { password: string }) =>
     request<ApiResponse<SettingsUser>>("/api/users", { method: "POST", body });
 export const updateUser = (id: string, body: UserInput) =>
     request<ApiResponse<SettingsUser>>(`/api/users/${encodeURIComponent(id)}/update`, { method: "POST", body });
+export const deleteUser = (id: string) =>
+    request<void>(`/api/users/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const saveGlobalRole = (id: string, roleId: string | null) =>
     request<void>(`/api/settings/users/${encodeURIComponent(id)}/global-role`, { method: "PUT", body: { roleId } });
 

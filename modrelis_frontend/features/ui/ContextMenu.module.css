@@ -1,0 +1,19 @@
+.menu {
+    position: fixed;
+    inset: auto;
+    width: min(var(--menu-width), calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+    margin: 0;
+    padding: var(--space-1);
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: 0 12px 35px var(--shadow-color);
+    font: var(--font-size-base)/var(--line-height) var(--font-sans);
+}
+
+.menu:popover-open {
+    display: block;
+}

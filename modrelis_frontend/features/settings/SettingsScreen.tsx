@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import ActionForm from "../ActionForm";
+import ContextMenu, { useContextMenu } from "../ui/ContextMenu";
+import Icon from "../ui/Icon";
+import Modal from "../ui/Modal";
+import TextField from "../ui/TextField";
+import styles from "./Settings.module.css";
 import { useApiFeedback } from "../ApiFeedback";
 import { ApiRequestError } from "../response.api";
 import {
-    createUser, getMembers, getPermissions, getRoles, getSettingsProjects, getUsers, removeMember,
+    createUser, deleteUser, getMembers, getPermissions, getRoles, getSettingsProjects, getUsers, removeMember,
     saveGlobalRole, saveMember, saveRole, updateUser,
     type Member, type Permission, type ProjectOption, type Role, type SettingsUser,
 } from "./settings.api";
 
-const panel = "space-y-4 rounded-[10px] bg-(--tonal-a10) p-4 sm:p-5";
-const input = "w-full rounded-md border border-white/15 bg-(--tonal-a0) px-3 py-2";
-const secondary = "rounded-md bg-(--tonal-a20) px-3 py-2 text-sm hover:bg-(--tonal-a30) disabled:opacity-50";
+const input = "workspace-input";
 const sections = ["Utilisateurs", "Rôles", "Membres des projets"] as const;
 const roleLabels = new Map([
     ["ROLE_ADMIN", "Administrateur"],
@@ -29,7 +32,7 @@ const permissionActions = new Map([
 const permissionTargets = new Map([
     ["card", "les cartes"], ["card_type", "les types de carte"], ["project", "les projets"],
     ["members", "les membres"], ["user", "les utilisateurs"], ["role", "les rôles"],
-    ["permission", "les permissions"],
+    ["permission", "les permissions"], ["page", "les pages"],
 ]);
 
 function permissionLabel(key: string) {
@@ -91,21 +94,21 @@ export default function SettingsScreen() {
     }, []);
 
     if (loading) return <p role="status">Chargement des paramètres…</p>;
-    if (error) return <p role="alert" className="text-red-300">{error}</p>;
+    if (error) return <p role="alert" className="field-error">{error}</p>;
 
     return (
         <>
-            <nav aria-label="Sections des paramètres" className="flex flex-wrap gap-2">
+            <nav aria-label="Sections des paramètres" className={styles.tabs}>
                 {sections.map(label => (
                     <button type="button" key={label} aria-pressed={section === label}
-                            onClick={() => setSection(label)}
-                            className={`${secondary} aria-pressed:bg-(--primary-a10)`}>
+                            onClick={() => setSection(label)}>
                         {label}
                     </button>
                 ))}
             </nav>
             {section === "Utilisateurs" && <UsersPanel users={users} roles={roles}
-                onSave={user => setUsers(items => upsert(items, user))}/>}
+                onSave={user => setUsers(items => upsert(items, user))}
+                onRemove={id => setUsers(items => items.filter(user => user.id !== id))}/>}
             {section === "Rôles" && <RolesPanel roles={roles} permissions={permissions}
                 onSave={role => setRoles(items => upsert(items, role))}/>}
             {section === "Membres des projets" && <ProjectsPanel projects={projects} users={users}
@@ -114,17 +117,33 @@ export default function SettingsScreen() {
     );
 }
 
+
+function SettingsForm(props: ComponentProps<typeof ActionForm>) {
+    return <ActionForm {...props} submitClassName="btn btn--primary" inlineFeedback />;
+}
+
+function SectionHeader({ title, children }: { title: string; children?: ReactNode }) {
+    return <header className={styles.sectionHeader}><h2>{title}</h2>{children}</header>;
+}
+
+function Person({ name }: { name: string }) {
+    return (
+        <span className={styles.identity}>
+            <span className={styles.avatar} aria-hidden="true">{Array.from(name)[0]?.toLocaleUpperCase("fr")}</span>
+            <strong>{name}</strong>
+        </span>
+    );
+}
+
+function CloseButton({ close }: { close: () => void }) {
+    return <button type="button" className="btn btn--secondary mt-3" onClick={close}>Fermer</button>;
+}
+
 function UserFields({ user }: { user?: SettingsUser }) {
     return (
         <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block space-y-1">
-                <span>Nom d’utilisateur</span>
-                <input className={input} name="username" required minLength={3} maxLength={255} defaultValue={user?.username}/>
-            </label>
-            <label className="block space-y-1">
-                <span>Adresse e-mail</span>
-                <input className={input} name="email" type="email" required maxLength={255} defaultValue={user?.email}/>
-            </label>
+            <TextField label="Nom d’utilisateur" name="username" required minLength={3} maxLength={255} defaultValue={user?.username} />
+            <TextField label="Adresse e-mail" name="email" type="email" required maxLength={255} defaultValue={user?.email} />
         </div>
     );
 }
@@ -133,154 +152,259 @@ function userInput(form: FormData) {
     return { username: String(form.get("username")).trim(), email: String(form.get("email")).trim() };
 }
 
-function UsersPanel({ users, roles, onSave }: {
-    users: SettingsUser[]; roles: Role[]; onSave: (user: SettingsUser) => void;
+function UsersPanel({ users, roles, onSave, onRemove }: {
+    users: SettingsUser[]; roles: Role[]; onSave: (user: SettingsUser) => void; onRemove: (id: string) => void;
 }) {
-    const { confirm, succeed } = useApiFeedback();
+    const [creating, setCreating] = useState(false);
+    const { confirm } = useApiFeedback();
     const globalRoles = ordered(roles.filter(role => role.adminRole), roleLabel);
     return (
         <section aria-label="Utilisateurs" className="space-y-4">
-            <details className={panel}>
-                <summary className="cursor-pointer">Ajouter un utilisateur</summary>
-                <ActionForm label="Créer l’utilisateur" action={async form => {
-                    onSave(await confirm(createUser({ ...userInput(form), password: String(form.get("password")) })));
-                }}>
-                    <UserFields/>
-                    <label className="block space-y-1">
-                        <span>Mot de passe initial</span>
-                        <input className={input} name="password" type="password" autoComplete="new-password" required
-                               minLength={12} maxLength={72} aria-describedby="password-length"/>
-                        <span id="password-length" className="text-sm text-zinc-300">Au moins 12 caractères, dans la limite de 72 octets.</span>
-                    </label>
-                </ActionForm>
-            </details>
-            {users.length === 0 && <p>Aucun utilisateur.</p>}
-            {ordered(users, user => user.username).map(user => (
-                <details key={user.id} className={panel}>
-                    <summary className="cursor-pointer wrap-break-word">
-                        {user.username} <span className="text-sm text-zinc-300">· {user.email}</span>
-                    </summary>
-                    <ActionForm label="Enregistrer le profil" resetOnSuccess={false} action={async form => {
-                        onSave(await confirm(updateUser(user.id, userInput(form))));
+            <SectionHeader title="Utilisateurs">
+                <button className="btn btn--primary" type="button" onClick={() => setCreating(true)}>
+                    <Icon name="plus" /> Ajouter un utilisateur
+                </button>
+            </SectionHeader>
+            {users.length === 0 ? <p>Aucun utilisateur.</p> : (
+                <div className={styles.tableScroll}>
+                    <table className={styles.table}>
+                        <thead><tr><th>Utilisateur</th><th>Adresse e-mail</th><th>Rôle global</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                        <tbody>{ordered(users, user => user.username).map(user => (
+                            <UserRow key={user.id} user={user} roles={globalRoles} onSave={onSave} onRemove={onRemove} />
+                        ))}</tbody>
+                    </table>
+                </div>
+            )}
+            {creating && (
+                <Modal title="Ajouter un utilisateur" dismiss={() => setCreating(false)}>
+                    <SettingsForm label="Créer l’utilisateur" action={async form => {
+                        onSave(await confirm(createUser({ ...userInput(form), password: String(form.get("password")) })));
+                        setCreating(false);
                     }}>
-                        <UserFields user={user}/>
-                    </ActionForm>
-                    <div className="border-t border-white/15 pt-4">
-                        <ActionForm label="Enregistrer le rôle global" resetOnSuccess={false} action={async form => {
-                            const roleId = String(form.get("roleId")) || null;
-                            await saveGlobalRole(user.id, roleId);
-                            onSave({ ...user, globalRoleId: roleId });
-                            succeed("Rôle global enregistré.");
-                        }}>
-                            <label className="block space-y-1">
-                                <span>Rôle global</span>
-                                <select className={input} name="roleId" defaultValue={user.globalRoleId ?? ""}>
-                                    <option value="">Aucun rôle global</option>
-                                    {globalRoles.map(role => <option key={role.id} value={role.id}>{roleLabel(role)}</option>)}
-                                </select>
-                            </label>
-                        </ActionForm>
-                    </div>
-                </details>
-            ))}
+                        <UserFields />
+                        <TextField label="Mot de passe initial" name="password" type="password" autoComplete="new-password"
+                                   required minLength={12} maxLength={72} aria-describedby="password-length" />
+                        <p id="password-length" className={styles.muted}>Au moins 12 caractères, dans la limite de 72 octets.</p>
+                    </SettingsForm>
+                    <CloseButton close={() => setCreating(false)} />
+                </Modal>
+            )}
         </section>
+    );
+}
+
+function UserRow({ user, roles, onSave, onRemove }: {
+    user: SettingsUser; roles: Role[]; onSave: (user: SettingsUser) => void; onRemove: (id: string) => void;
+}) {
+    const menu = useContextMenu();
+    const { confirm, succeed } = useApiFeedback();
+    const [dialog, setDialog] = useState<"edit" | "delete">();
+    const role = roles.find(item => item.id === user.globalRoleId);
+    const close = () => setDialog(undefined);
+    return (
+        <tr onContextMenu={event => {
+            if (!(event.target instanceof Element && event.target.closest("dialog"))) menu.onContextMenu(event);
+        }}>
+            <td><Person name={user.username} /></td>
+            <td className={styles.muted}>{user.email}</td>
+            <td><span className={styles.pill}>{role ? roleLabel(role) : user.globalRoleId ? "Rôle indisponible" : "Aucun"}</span></td>
+            <td>
+                <ContextMenu menu={menu} label={`Menu de ${user.username}`}>
+                    <button className="workspace-nav" type="button" onClick={() => { menu.close(); setDialog("edit"); }}>
+                        <Icon name="edit" /> Modifier l’utilisateur
+                    </button>
+                    <button className="workspace-nav text-(--danger)" type="button" onClick={() => { menu.close(); setDialog("delete"); }}>
+                        <Icon name="trash" /> Supprimer l’utilisateur
+                    </button>
+                </ContextMenu>
+                {dialog === "edit" && (
+                    <Modal title={`Modifier ${user.username}`} dismiss={close}>
+                        <div className={styles.formStack}>
+                            <SettingsForm label="Enregistrer le profil" resetOnSuccess={false} action={async form => {
+                                onSave(await confirm(updateUser(user.id, userInput(form))));
+                            }}><UserFields user={user} /></SettingsForm>
+                            <SettingsForm label="Enregistrer le rôle global" resetOnSuccess={false} action={async form => {
+                                const roleId = String(form.get("roleId")) || null;
+                                await saveGlobalRole(user.id, roleId);
+                                onSave({ ...user, globalRoleId: roleId });
+                            }}>
+                                <label className="block space-y-1">
+                                    <span>Rôle global</span>
+                                    <select className={input} name="roleId" defaultValue={user.globalRoleId ?? ""}>
+                                        <option value="">Aucun rôle global</option>
+                                        {roles.map(item => <option key={item.id} value={item.id}>{roleLabel(item)}</option>)}
+                                    </select>
+                                </label>
+                            </SettingsForm>
+                        </div>
+                        <CloseButton close={close} />
+                    </Modal>
+                )}
+                {dialog === "delete" && (
+                    <Modal title="Supprimer l’utilisateur" dismiss={close}>
+                        <ActionForm label="Confirmer la suppression" submitClassName="btn btn--danger" inlineFeedback
+                                    action={async () => {
+                                        await deleteUser(user.id);
+                                        onRemove(user.id);
+                                        succeed("Utilisateur supprimé.");
+                                    }}>
+                            <p>Supprimer le compte de {user.username} ?</p>
+                        </ActionForm>
+                        <CloseButton close={close} />
+                    </Modal>
+                )}
+            </td>
+        </tr>
+    );
+}
+
+function PermissionMatrix({ role, permissions }: { role?: Role; permissions: Permission[] }) {
+    const groups = new Map<string, Map<string, Permission>>();
+    const other: Permission[] = [];
+    for (const permission of permissions) {
+        const operation = permission.key.split(".")[2] ?? "";
+        const separator = operation.indexOf("_");
+        const action = operation.slice(0, separator);
+        const resource = permissionTargets.get(operation.slice(separator + 1));
+        if (!resource || !permissionActions.has(action)) {
+            other.push(permission);
+            continue;
+        }
+        const entries = groups.get(resource) ?? new Map<string, Permission>();
+        if (entries.has(action)) {
+            other.push(permission);
+        } else {
+            entries.set(action, permission);
+            groups.set(resource, entries);
+        }
+    }
+    const columns = [...permissionActions].filter(([action]) => [...groups.values()].some(entries => entries.has(action)));
+    function checkbox(permission: Permission) {
+        return <input type="checkbox" name="permissions" aria-label={permissionLabel(permission.key)}
+                      value={permission.id} defaultChecked={role?.permissionIds.includes(permission.id)}
+                      disabled={role?.protectedRole} />;
+    }
+    return (
+        <fieldset className="space-y-2">
+            <legend>Permissions</legend>
+            {!!groups.size && (
+                <div className={styles.tableScroll}>
+                    <table className={styles.table}>
+                        <thead><tr><th>Ressource</th>{columns.map(([action, label]) => <th key={action}>{label}</th>)}</tr></thead>
+                        <tbody>{[...groups].sort(([a],[b]) => a.localeCompare(b, "fr")).map(([resource, entries]) => (
+                            <tr key={resource}>
+                                <th scope="row">{resource.replace(/^les /, "").replace(/^./u, letter => letter.toLocaleUpperCase("fr"))}</th>
+                                {columns.map(([action]) => {
+                                    const permission = entries.get(action);
+                                    return <td key={action}>{permission ? checkbox(permission) : <span aria-hidden="true">–</span>}</td>;
+                                })}
+                            </tr>
+                        ))}</tbody>
+                    </table>
+                </div>
+            )}
+            {other.map(permission => <label key={permission.id} className="flex items-center gap-2">
+                {checkbox(permission)} {permissionLabel(permission.key)}
+            </label>)}
+            {!permissions.length && <p>Aucune permission disponible.</p>}
+        </fieldset>
     );
 }
 
 function RoleForm({ role, permissions, onSave }: {
     role?: Role; permissions: Permission[]; onSave: (role: Role) => void;
 }) {
-    const { succeed } = useApiFeedback();
     return (
-        <ActionForm label={role ? "Enregistrer le rôle" : "Créer le rôle"} resetOnSuccess={!role} action={async form => {
+        <SettingsForm label={role ? "Enregistrer le rôle" : "Créer le rôle"} resetOnSuccess={!role} action={async form => {
             const name = String(form.get("name")).trim();
-            if (!name) throw new Error("Saisis un nom de rôle.");
+            if (!name) throw new Error("Saisissez un nom de rôle.");
             onSave(await saveRole({
                 name,
                 adminRole: role?.adminRole ?? form.get("scope") === "global",
                 permissionIds: form.getAll("permissions").map(String),
             }, role?.id));
-            succeed(role ? "Rôle modifié." : "Rôle créé.");
         }}>
-            <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block space-y-1">
-                    <span>Nom du rôle</span>
-                    <input className={input} name="name" required maxLength={255}
-                           readOnly={role?.fixedName} defaultValue={role?.name}/>
-                </label>
-                <label className="block space-y-1">
-                    <span>Portée</span>
-                    <select className={input} name="scope" disabled={!!role} defaultValue={role?.adminRole ? "global" : "project"}>
-                        <option value="project">Projet</option>
-                        <option value="global">Administration globale</option>
-                    </select>
-                </label>
-            </div>
-            <fieldset className="space-y-2">
-                <legend className="pb-2">Permissions</legend>
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {ordered(permissions, permission => permissionLabel(permission.key)).map(permission => (
-                        <label key={permission.id} className="flex items-start gap-2 rounded-md bg-(--tonal-a0) p-2 text-sm">
-                            <input type="checkbox" className="mt-1" name="permissions" value={permission.id}
-                                   defaultChecked={role?.permissionIds.includes(permission.id)}/>
-                            <span className="wrap-break-word">{permissionLabel(permission.key)}</span>
-                        </label>
-                    ))}
-                </div>
-            </fieldset>
-        </ActionForm>
+            <TextField label="Nom du rôle" name="name" required maxLength={255} readOnly={role?.fixedName} defaultValue={role?.name} />
+            <label className="block space-y-1">
+                <span>Portée</span>
+                <select className={input} name="scope" disabled={!!role} defaultValue={role?.adminRole ? "global" : "project"}>
+                    <option value="project">Projet</option>
+                    <option value="global">Administration globale</option>
+                </select>
+            </label>
+            <PermissionMatrix role={role} permissions={permissions} />
+        </SettingsForm>
+    );
+}
+
+function RoleTile({ role, onOpen }: { role: Role; onOpen: () => void }) {
+    const menu = useContextMenu();
+    return (
+        <li>
+            <button type="button" className={styles.roleTile} onClick={onOpen} onContextMenu={menu.onContextMenu}>
+                <span className={styles.pill}>{role.adminRole ? "Global" : "Projet"}</span>
+                <strong>{roleLabel(role)}</strong>
+                <span className={styles.muted}>{role.protectedRole ? "Rôle protégé" : "Configurer les permissions"}</span>
+            </button>
+            <ContextMenu menu={menu} label={`Menu du rôle ${roleLabel(role)}`} trigger={false}>
+                <button type="button" className="workspace-nav" onClick={() => { menu.close(); onOpen(); }}>
+                    <Icon name={role.protectedRole ? "file" : "edit"} />
+                    {role.protectedRole ? "Consulter les permissions" : "Modifier le rôle"}
+                </button>
+            </ContextMenu>
+        </li>
     );
 }
 
 function RolesPanel({ roles, permissions, onSave }: {
     roles: Role[]; permissions: Permission[]; onSave: (role: Role) => void;
 }) {
+    const [selection, setSelection] = useState<string>();
+    const role = roles.find(item => item.id === selection);
+    const close = () => setSelection(undefined);
     return (
         <section aria-label="Rôles" className="space-y-4">
-            <details className={panel}>
-                <summary className="cursor-pointer">Créer un rôle</summary>
-                <RoleForm permissions={permissions} onSave={onSave}/>
-            </details>
-            {ordered(roles, roleLabel).map(role => (
-                <details key={role.id} className={panel}>
-                    <summary className="cursor-pointer wrap-break-word">
-                        {roleLabel(role)} <span className="text-sm text-zinc-300">· {role.adminRole ? "Global" : "Projet"}</span>
-                    </summary>
-                    {role.protectedRole ? (
-                        <>
-                            <p className="text-sm text-zinc-300">Rôle administrateur protégé.</p>
-                            <ul className="grid gap-2 text-sm sm:grid-cols-2">
-                                {permissions.filter(permission => role.permissionIds.includes(permission.id)).map(permission =>
-                                    <li key={permission.id}>{permissionLabel(permission.key)}</li>)}
-                            </ul>
-                        </>
-                    ) : <RoleForm role={role} permissions={permissions} onSave={onSave}/>}
-                </details>
-            ))}
+            <SectionHeader title="Rôles et permissions">
+                <button className="btn btn--primary" type="button" onClick={() => setSelection("create")}><Icon name="plus" /> Créer un rôle</button>
+            </SectionHeader>
+            {roles.length ? <ul className={styles.roles}>
+                {ordered(roles, roleLabel).map(item => <RoleTile key={item.id} role={item} onOpen={() => setSelection(item.id)} />)}
+            </ul> : <p>Aucun rôle.</p>}
+            {(selection === "create" || role) && (
+                <Modal title={role ? roleLabel(role) : "Créer un rôle"} dismiss={close}>
+                    {role?.protectedRole ? <PermissionMatrix role={role} permissions={permissions} />
+                        : <RoleForm role={role} permissions={permissions} onSave={saved => {
+                            onSave(saved);
+                            if (!role) close();
+                        }} />}
+                    <CloseButton close={close} />
+                </Modal>
+            )}
         </section>
     );
 }
 
 function ProjectsPanel({ projects, users, roles }: { projects: ProjectOption[]; users: SettingsUser[]; roles: Role[] }) {
-    const [projectId, setProjectId] = useState("");
-    if (projects.length === 0) return <p>Aucun projet à configurer.</p>;
+    const [selection, setSelection] = useState<string>();
+    const sortedProjects = ordered(projects, project => project.name);
+    const projectId = selection ?? sortedProjects[0]?.uuid;
+    if (!projectId) return <p>Aucun projet à configurer.</p>;
     return (
         <section aria-label="Membres des projets" className="space-y-4">
             <label className="block max-w-md space-y-1">
                 <span>Projet</span>
-                <select className={input} value={projectId} onChange={event => setProjectId(event.target.value)}>
-                    <option value="">Choisir un projet</option>
-                    {ordered(projects, project => project.name).map(project =>
-                        <option key={project.uuid} value={project.uuid}>{project.name}</option>)}
+                <select className={input} value={projectId} onChange={event => setSelection(event.target.value)}>
+                    {sortedProjects.map(project => <option key={project.uuid} value={project.uuid}>{project.name}</option>)}
                 </select>
             </label>
-            {projectId && <MembersPanel key={projectId} projectId={projectId} users={users} roles={ordered(roles, roleLabel)}/>}
+            <MembersPanel key={projectId} projectId={projectId} users={users} roles={ordered(roles, roleLabel)} />
         </section>
     );
 }
 
 function MembersPanel({ projectId, users, roles }: { projectId: string; users: SettingsUser[]; roles: Role[] }) {
     const [members, setMembers] = useState<Member[]>();
+    const [creating, setCreating] = useState(false);
     const [error, setError] = useState<string>();
     const { succeed } = useApiFeedback();
     useEffect(() => {
@@ -293,80 +417,121 @@ function MembersPanel({ projectId, users, roles }: { projectId: string; users: S
         return () => controller.abort();
     }, [projectId]);
 
-    if (error) return <p role="alert" className="text-red-300">{error}</p>;
+    if (error) return <p role="alert" className="field-error">{error}</p>;
     if (!members) return <p role="status">Chargement des membres…</p>;
     const availableUsers = ordered(users.filter(user => !members.some(member => member.userId === user.id)), user => user.username);
     return (
         <>
-            {availableUsers.length > 0 && roles.length > 0 && (
-                <div className={panel}>
-                    <h2 className="text-lg">Ajouter un membre</h2>
-                    <ActionForm label="Ajouter au projet" action={async form => {
+            <SectionHeader title="Membres du projet">
+                {availableUsers.length > 0 && roles.length > 0 && (
+                    <button className="btn btn--primary" type="button" onClick={() => setCreating(true)}>
+                        <Icon name="plus" /> Ajouter un membre
+                    </button>
+                )}
+            </SectionHeader>
+            {members.length ? (
+                <div className={styles.tableScroll}>
+                    <table className={styles.table}>
+                        <thead><tr><th>Membre</th><th>Rôle dans le projet</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                        <tbody>{ordered(members, member => member.username).map(member => (
+                            <MemberRow key={member.userId} projectId={projectId} member={member} roles={roles}
+                                       onSave={updated => setMembers(items => items?.map(item => item.userId === updated.userId ? updated : item))}
+                                       onRemove={() => setMembers(items => items?.filter(item => item.userId !== member.userId))} />
+                        ))}</tbody>
+                    </table>
+                </div>
+            ) : <p>Aucun membre dans ce projet.</p>}
+            {creating && (
+                <Modal title="Ajouter un membre" dismiss={() => setCreating(false)}>
+                    <SettingsForm label="Ajouter au projet" action={async form => {
                         const member = await saveMember(projectId, String(form.get("userId")), String(form.get("roleId")));
                         setMembers(items => [...(items ?? []).filter(item => item.userId !== member.userId), member]);
+                        setCreating(false);
                         succeed("Membre ajouté au projet.");
                     }}>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <label className="block space-y-1">
-                                <span>Utilisateur</span>
-                                <select name="userId" className={input} required defaultValue="">
-                                    <option value="">Choisir un utilisateur</option>
-                                    {availableUsers.map(user => <option key={user.id} value={user.id}>{user.username} · {user.email}</option>)}
-                                </select>
-                            </label>
-                            <MemberRoleSelect roles={roles}/>
-                        </div>
-                    </ActionForm>
-                </div>
+                        <label className="block space-y-1">
+                            <span>Utilisateur</span>
+                            <select name="userId" className={input} required defaultValue="">
+                                <option value="">Choisir un utilisateur</option>
+                                {availableUsers.map(user => <option key={user.id} value={user.id}>{user.username} · {user.email}</option>)}
+                            </select>
+                        </label>
+                        <label className="block space-y-1">
+                            <span>Rôle dans le projet</span>
+                            <MemberRoleSelect roles={roles} />
+                        </label>
+                    </SettingsForm>
+                    <CloseButton close={() => setCreating(false)} />
+                </Modal>
             )}
-            {members.length === 0 && <p>Aucun membre dans ce projet.</p>}
-            {ordered(members, member => member.username).map(member => (
-                <div key={member.userId} className={panel}>
-                    <h2 className="wrap-break-word">{member.username} <span className="text-sm text-zinc-300">· {member.email}</span></h2>
-                    <ActionForm label="Enregistrer le rôle" resetOnSuccess={false} action={async form => {
-                        const updated = await saveMember(projectId, member.userId, String(form.get("roleId")));
-                        setMembers(items => items?.map(item => item.userId === updated.userId ? updated : item));
-                        succeed("Rôle du membre enregistré.");
-                    }}>
-                        <MemberRoleSelect roles={roles} roleId={member.roleId}/>
-                    </ActionForm>
-                    <RemoveMemberButton projectId={projectId} member={member}
-                        onRemove={() => setMembers(items => items?.filter(item => item.userId !== member.userId))}/>
-                </div>
-            ))}
         </>
     );
 }
 
-function MemberRoleSelect({ roles, roleId = "" }: { roles: Role[]; roleId?: string }) {
+function MemberRoleSelect({ roles, roleId = "", label }: { roles: Role[]; roleId?: string; label?: string }) {
     return (
-        <label className="block space-y-1">
-            <span>Rôle dans le projet</span>
-            <select className={input} name="roleId" required defaultValue={roleId}>
-                <option value="">Choisir un rôle</option>
-                {roles.map(role => <option key={role.id} value={role.id}>{roleLabel(role)}</option>)}
-            </select>
-        </label>
+        <select className={input} name="roleId" required defaultValue={roleId} aria-label={label}>
+            <option value="">Choisir un rôle</option>
+            {roles.map(role => <option key={role.id} value={role.id}>{roleLabel(role)}</option>)}
+        </select>
     );
 }
 
-function RemoveMemberButton({ projectId, member, onRemove }: { projectId: string; member: Member; onRemove: () => void }) {
-    const [pending, setPending] = useState(false);
+function MemberRow({ projectId, member, roles, onSave, onRemove }: {
+    projectId: string; member: Member; roles: Role[]; onSave: (member: Member) => void; onRemove: () => void;
+}) {
+    const menu = useContextMenu();
     const { succeed, fail } = useApiFeedback();
-    async function handleRemove() {
-        if (pending || !window.confirm(`Retirer ${member.username} de ce projet ?`)) return;
-        setPending(true);
-        try {
-            await removeMember(projectId, member.userId);
-            onRemove();
-            succeed("Membre retiré du projet.");
-        } catch (error) {
-            fail(error);
-            setPending(false);
-        }
-    }
-    return <button type="button" disabled={pending} onClick={handleRemove}
-                   className="rounded-md bg-(--danger-a0) px-3 py-2 text-sm hover:bg-(--danger-a10) disabled:opacity-50">
-        {pending ? "Retrait…" : "Retirer du projet"}
-    </button>;
+    const [pending, setPending] = useState(false);
+    const [removing, setRemoving] = useState(false);
+    return (
+        <tr onContextMenu={event => {
+            if (!(event.target instanceof Element && event.target.closest("dialog"))) menu.onContextMenu(event);
+        }}>
+            <td>
+                <Person name={member.username} />
+                <p className={styles.muted}>{member.email}</p>
+            </td>
+            <td>
+                <form method="post" className={styles.roleEditor} onSubmit={async event => {
+                    event.preventDefault();
+                    if (pending) return;
+                    const roleId = String(new FormData(event.currentTarget).get("roleId"));
+                    if (roleId === member.roleId) return;
+                    setPending(true);
+                    try {
+                        onSave(await saveMember(projectId, member.userId, roleId));
+                        succeed("Rôle du membre enregistré.");
+                    } catch (error) {
+                        fail(error);
+                    } finally {
+                        setPending(false);
+                    }
+                }}>
+                    <MemberRoleSelect roles={roles} roleId={member.roleId} label={`Rôle de ${member.username}`} />
+                    <button type="submit" className="btn btn--secondary" disabled={pending}>
+                        {pending ? "En cours…" : "Enregistrer"}
+                    </button>
+                </form>
+            </td>
+            <td>
+                <ContextMenu menu={menu} label={`Menu de ${member.username}`}>
+                    <button type="button" className="workspace-nav text-(--danger)" disabled={pending}
+                            onClick={() => { menu.close(); setRemoving(true); }}>
+                        <Icon name="trash" /> Retirer du projet
+                    </button>
+                </ContextMenu>
+                {removing && (
+                    <Modal title="Retirer le membre" dismiss={() => setRemoving(false)}>
+                        <ActionForm label="Confirmer le retrait" submitClassName="btn btn--danger" inlineFeedback action={async () => {
+                            await removeMember(projectId, member.userId);
+                            onRemove();
+                            succeed("Membre retiré du projet.");
+                        }}><p>Retirer {member.username} de ce projet ?</p></ActionForm>
+                        <CloseButton close={() => setRemoving(false)} />
+                    </Modal>
+                )}
+            </td>
+        </tr>
+    );
 }

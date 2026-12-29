@@ -2,6 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '4.2.0'
     id 'io.spring.dependency-management' version '1.1.7'
+    id 'com.gradleup.shadow' version '9.6.1'
 }
 
 group = 'fr.mrqsdf'
@@ -48,4 +49,56 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+def frontend = layout.projectDirectory.dir('../modrelis_frontend')
+def npm = System.getProperty('os.name').startsWith('Windows') ? 'npm.cmd' : 'npm'
+
+tasks.register('installFrontend', Exec) {
+    workingDir frontend.asFile
+    commandLine npm, 'ci', '--include=dev'
+}
+
+def buildFrontend = tasks.register('buildFrontend', Exec) {
+    dependsOn tasks.named('installFrontend')
+    workingDir frontend.asFile
+    commandLine npm, 'run', 'build'
+}
+
+tasks.named('shadowJar') {
+    group = 'build'
+    description = 'Builds the frontend and packages it in the executable backend JAR.'
+    archiveFileName = 'modrelis.jar'
+    // GraalVM resolves POM artifacts alongside the runtime JARs.
+    includedDependencies.setFrom(project.configurations.runtimeClasspath.filter {
+        it.isDirectory() || it.name.endsWith('.jar')
+    })
+    // Keep service descriptors and Spring metadata available to the transformers.
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    mergeServiceFiles()
+    filesMatching([
+        'META-INF/services/**',
+        'META-INF/*.kotlin_module',
+        'META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports',
+        'META-INF/spring.factories',
+        'META-INF/spring.handlers',
+        'META-INF/spring.schemas'
+    ]) {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+    append 'META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports'
+    append 'META-INF/spring.handlers'
+    append 'META-INF/spring.schemas'
+    transform(com.github.jengelman.gradle.plugins.shadow.transformers.PropertiesFileTransformer) {
+        paths = ['META-INF/spring.factories']
+        mergeStrategy = 'append'
+        mergeSeparator = ','
+    }
+    manifest {
+        attributes 'Main-Class': 'fr.mrqsdf.modrelisbackend.ModrelisBackendApplication'
+    }
+    dependsOn buildFrontend
+    from(frontend.dir('out')) {
+        into 'static'
+    }
 }

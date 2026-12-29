@@ -50,14 +50,14 @@ public class ProjectService {
     public List<ProjectDTO> getProjects(UUID userId) {
         return projectRepository.findVisibleProjects(userId, ProjectAccess.READ_PROJECT)
                 .stream()
-                .map(this::toProjectDTO)
+                .map(project -> toProjectDTO(project, null))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public ProjectDTO getProject(UUID uuid) {
         return projectRepository.findById(uuid)
-                .map(this::toProjectDTO)
+                .map(project -> toProjectDTO(project, members.countByProject_Uuid(uuid)))
                 .orElseThrow(() ->
                         new ApiException(ApiInfo.PROJECT_NOT_FOUND)
                 );
@@ -117,7 +117,7 @@ public class ProjectService {
         projectRepository.delete(project);
     }
 
-    private ProjectDTO toProjectDTO(Project project) {
+    private ProjectDTO toProjectDTO(Project project, Long memberCount) {
         projectContentCache
                 .get(project.getUuid(), fileManager::loadProjectJson)
                 .ifPresent(data -> project.setFileContent(data.description()));
@@ -126,7 +126,8 @@ public class ProjectService {
                 project.getUuid(),
                 project.getDescription(),
                 project.getCreatedAt(),
-                project.getUpdatedAt()
+                project.getUpdatedAt(),
+                memberCount
         );
     }
 

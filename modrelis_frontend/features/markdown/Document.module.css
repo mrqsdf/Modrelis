@@ -1,0 +1,136 @@
+.document {
+    min-height: calc(100% - var(--topbar-height));
+    padding: clamp(24px, 5vw, 52px) clamp(16px, 4vw, 44px) 60px;
+    background: var(--bg);
+    color: var(--text);
+    font: var(--font-size-base)/var(--line-height) var(--font-sans);
+}
+
+.document > * {
+    width: min(100%, 760px);
+    margin-inline: auto;
+}
+
+.header {
+    display: grid;
+    gap: var(--space-2);
+    padding-bottom: var(--space-6);
+    border-bottom: 1px solid var(--line);
+}
+
+.documentIcon {
+    color: var(--accent);
+}
+
+.documentIcon svg {
+    width: 42px;
+    height: 42px;
+}
+
+.eyebrow {
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-weight: 650;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+}
+
+.title {
+    font-size: clamp(26px, 4vw, var(--font-size-title));
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+}
+
+.titleInput {
+    width: 100%;
+    border-radius: var(--radius-sm);
+}
+
+.meta {
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+}
+
+.metadata {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+}
+
+.metadata > span,
+.quickTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.metadata svg {
+    width: 16px;
+    height: 16px;
+}
+
+.quickNavigation {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.quickGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: var(--space-3);
+}
+
+.quickTile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+}
+
+a.quickTile:hover {
+    border-color: var(--accent);
+}
+
+.quickTitle {
+    font-weight: 650;
+}
+
+.quickTitle svg {
+    color: var(--accent);
+}
+
+.source,
+.preview {
+    min-height: 16rem;
+}
+
+.source :global(.cm-editor) :global(.cm-content) {
+    min-height: 16rem;
+    padding: 0;
+    font-family: var(--font-mono);
+}
+
+.source :global(.cm-editor) :global(.cm-line) {
+    padding-inline: 0;
+}
+
+.preview :global(.markdown-reference) {
+    padding: 1px 5px;
+    border-radius: var(--radius-xs);
+    background: var(--soft);
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.preview :global(.markdown-reference):hover {
+    text-decoration: underline;
+}

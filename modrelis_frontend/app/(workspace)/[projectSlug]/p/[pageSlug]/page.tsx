@@ -1,13 +1,16 @@
 import {Suspense} from "react";
 import PageScreen from "@/features/pages/PageScreen";
-import {ProjectMobileNavigation} from "@/features/pages/PageNavigation";
 import {ProjectSkeleton} from "@/features/projects/Project";
+import styles from "@/features/markdown/Document.module.css";
+
+export function generateStaticParams() {
+    return [{ projectSlug: "project-build-template", pageSlug: "build-template" }];
+}
 
 export default function Page() {
     return (
-        <div className="mx-auto max-w-3xl space-y-5 p-5">
+        <div className={styles.document}>
             <Suspense fallback={<ProjectSkeleton/>}>
-                <ProjectMobileNavigation/>
                 <PageScreen/>
             </Suspense>
         </div>

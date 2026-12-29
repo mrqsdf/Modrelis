@@ -1,9 +1,10 @@
 import type {Literal, Parent, Root} from "mdast";
-import type {Extension as MdastExtension} from "mdast-util-from-markdown";
+import {fromMarkdown as parseMarkdown, type Extension as MdastExtension} from "mdast-util-from-markdown";
 import type {
     Code, Construct, Effects, Extension, State, Tokenizer,
 } from "micromark-util-types";
-import type {Plugin} from "unified";
+import remarkGfm from "remark-gfm";
+import {unified, type Plugin} from "unified";
 
 interface ModrelisReference extends Literal {
     type: "modrelisReference";
@@ -151,11 +152,13 @@ function preserveLinkLabels(parent: Parent, insideLink = false) {
     }
 }
 
+type ReferenceParserData = {
+    micromarkExtensions?: Extension[];
+    fromMarkdownExtensions?: MdastExtension[];
+};
+
 export const remarkModrelisReferences: Plugin<[], Root> = function () {
-    const data = this.data() as {
-        micromarkExtensions?: Extension[];
-        fromMarkdownExtensions?: MdastExtension[];
-    };
+    const data = this.data() as ReferenceParserData;
 
     (data.micromarkExtensions ??= []).push(syntax);
     (data.fromMarkdownExtensions ??= []).push(fromMarkdown);
@@ -171,4 +174,57 @@ export function parseReference(raw: string) {
     const fields = Array.from(suffix.matchAll(/\.\[([^[\]\r\n]+)\]/g), field => field[1].trim());
     if (!target.trim() || fields.some(field => !field) || (kind === "page" && fields.length)) return null;
     return {kind, target: target.trim(), fields};
+}
+
+export const displayCardField = "display_card";
+
+export const remarkDisplayCard: Plugin<[], Root> = () => tree => {
+    function markEmbeds(parent: Parent) {
+        for (const node of parent.children) {
+            if (node.type === "paragraph" && node.children.length === 1) {
+                const child = node.children[0];
+                if (child.type !== "modrelisReference") continue;
+                const reference = parseReference(child.value);
+                if (reference?.kind === "card" && reference.fields.at(-1) === displayCardField) {
+                    node.data = {
+                        hName: "div",
+                        hProperties: {dataModrelisEmbed: child.value},
+                        hChildren: [{type: "text", value: child.value}],
+                    };
+                }
+            } else if ("children" in node) {
+                markEmbeds(node);
+            }
+        }
+    }
+
+    markEmbeds(tree);
+};
+
+const referenceParser = unified().use(remarkGfm).use(remarkModrelisReferences).freeze();
+
+export function getCardReferenceTargets(source: string) {
+    const targets = new Set<string>();
+    if (!source.includes("@card[")) return targets;
+
+    const data = referenceParser.data() as ReferenceParserData;
+    const tree = parseMarkdown(source, {
+        extensions: data.micromarkExtensions,
+        mdastExtensions: data.fromMarkdownExtensions,
+    });
+    preserveLinkLabels(tree);
+
+    function collect(parent: Parent) {
+        for (const node of parent.children) {
+            if (node.type === "modrelisReference") {
+                const reference = parseReference(node.value);
+                if (reference?.kind === "card") targets.add(reference.target);
+            } else if ("children" in node) {
+                collect(node);
+            }
+        }
+    }
+
+    collect(tree);
+    return targets;
 }

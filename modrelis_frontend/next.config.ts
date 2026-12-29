@@ -5,12 +5,9 @@ export default function nextConfig(phase: string): NextConfig {
   const isDevelopment = phase === PHASE_DEVELOPMENT_SERVER;
 
   return {
-    cacheComponents: true,
-    partialPrefetching: true,
-
     turbopack: {
       rules: {
-        "*.css": {
+        "globals.css": {
           loaders: ["@tailwindcss/turbopack"],
           as: "*.css",
         },
@@ -19,6 +16,8 @@ export default function nextConfig(phase: string): NextConfig {
 
     ...(isDevelopment
         ? {
+          cacheComponents: true,
+          partialPrefetching: true,
           async rewrites() {
             return [
               {

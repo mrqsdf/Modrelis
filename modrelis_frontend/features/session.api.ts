@@ -38,3 +38,10 @@ export async function login(email: string, password: string) {
         throw new ApiRequestError(response.status, await response.json().catch(() => undefined));
     }
 }
+
+export async function logout() {
+    const response = await fetchWithSession("/api/logging/logout", { method: "POST" });
+    if (!response.ok) {
+        throw new ApiRequestError(response.status, await response.json().catch(() => undefined));
+    }
+}
